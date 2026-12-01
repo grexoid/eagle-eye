@@ -274,16 +274,52 @@ The prototype is verified by an automated **`pytest` suite of 66 tests** in [`te
 In line with the *Recommendations* section of [`docs/spec.md`](spec.md), implementation of the prototype yields the following actionable inputs for the EAGLE Group and ISO TC 211 / AG 13:
 
 ### 6.1 Recommendations for the EAGLE Model & Matrix
+
 1. **Replace or Formalise the Factor Column:** The single-value `Factor` column (not formally specified in Bar-Coding Manual D3-1a) causes irreversible loss of min/max interval widths. EAGLE should either publish an authoritative factor-to-interval lookup table or adopt explicit `Min Cover %` / `Max Cover %` columns.
 2. **Clarify BCV 4 & BCV 5 Exchange Semantics:** Provide guidance on how paired mandatory (`BCV 4`) and exclusive mandatory (`BCV 5`) constraints should be downgraded or annotated when targeting ISO 19144-2 (`Exclusive`).
 3. **Review Land-Use Characteristics in LCH:** As initially noted in the June 2025 report and confirmed during extension design, agricultural management characteristics such as *Arable Crop Land* (`LCH-5_1_1_1_1`) and *Crop Rotation* (`LCH-5_1_2_1`) semantically belong to land use (ISO 19144-3) rather than biophysical land cover; separating them in future EAGLE revisions will simplify ISO alignment.
 4. **Publish Stable Concept Codes Alongside Eionet URIs:** Maintain a machine-readable JSON/LinkML release of the EAGLE vocabulary mapping stable codes (`LCC-1_1_1`) to Eionet slug URIs and hierarchy levels.
 
 ### 6.2 Recommendations for ISO 19144 (Parts 2, 3, 4) & FAO LChS
+
 1. **Publish Official Encoding Schemas (XSD / JSON Schema / LinkML):** Provide normative, versioned exchange schemas for ISO 19144-2 and ISO 19144-3 (LUML) under ISO 19144-4 so implementers do not have to reverse-engineer `.lchs` exports.
 2. **Standardise Extensible Irrigation & Management Code Lists:** Adopt structured code lists (`IrrigationType`, `WaterSource`, `IrrigationRegime`) into ISO 19144-2 / 19144-4 registries to support European agricultural monitoring without proprietary extensions.
 3. **Integrate ISO 19144-3 (LUML) into FAO LChS:** Extend the LChS software to natively store and export land use classes (e.g., mapped to HILUCS) alongside LCML strata.
 4. **Address LChS Tool Constraints:** Fix the `0..*` cardinality limitation on floristic species in LChS (currently requiring array workarounds) and decouple `.lchs` imports from undocumented internal numeric IDs (`BlockID` drift between versions, e.g., `LC_BareSoil` changing from `1030` to `1029`).
+
+## 7. Future Work: Strategic Alignment and ISO-Compliant Extension
+
+### 7.1. Establishing an ISO-Compliant EAGLE Profile via ISO 19144-4
+
+The bi-directional mapping engine developed in Task 11 demonstrates that EAGLE and ISO 19144 operate at fundamentally different levels of abstraction: EAGLE serves as a concrete land characterisation classification system, while ISO 19144-2 (LCML) and ISO 19144-3 (LUML) provide the foundational meta-languages.
+
+* **The Project Approach:** Rather than forcing a disruptive replacement of established European workflows, future work will utilize the upcoming **ISO 19144-4 standard (*Registration and Implementation Aspects*)** to formally create, validate, and register an official **ISO-compliant EAGLE profile**.
+
+* **Operational Benefit:** This profile will act as a structured extension within the FAO Land Cover Legend Registry (LCLR), securing international endorsement for the EAGLE framework while ensuring seamless data exchange for downstream initiatives like the Copernicus Land Monitoring Service (CLMS) and CLCplus Core.
+
+### 7.2. Upgrading EAGLE Core Concepts to Overcome Structural Roadblocks
+
+Our gap analysis and transformation tests have exposed critical structural roadblocks inherent to the traditional 2D barcoding matrix—specifically, the vertical flattening of multi-layered vegetation strata and the collapse of quantitative percentage intervals into single descriptive factors (e.g., factor 0.55 concealing 30–80% surface sealing).
+
+* **The Project Approach:** Future revisions of the EAGLE model must be upgraded to natively support interval thresholds (`min_cover` / `max_cover`) and explicit 3D stratification mechanisms (`strata` and `stratum_id` attributes tested in our LinkML prototype). This will enable accurate representation of complex 3D biophysical realities, such as multi-layered agro-forestry and mixed forest ecosystems.
+
+### 7.3. Bridging the HILUCS and LUML Architectural Gap
+
+A major priority for subsequent phases is establishing a robust architectural relationship between the Hierarchical INSPIRE Land Use Classification System (HILUCS) used in EAGLE and the ISO 19144-3 Land Use Meta Language (LUML):
+
+* **The Project Approach:** Because ISO 19144-3 was intentionally kept generic and free of hardcoded code lists to accommodate global use cases, it is currently too high-level to directly replace HILUCS. Future work will focus on **describing HILUCS classes through LUML semantics**, mapping socio-economic functions formally, and incorporating these structured descriptions directly into the ISO-compliant EAGLE profile.
+
+### 7.4. Standardization of the Architectural Treatment of Habitats
+
+Addressing habitat-specific characteristics represents a highly relevant yet exceptionally challenging avenue for future research:
+
+* **The Project Approach:** Both EAGLE and current ISO meta-languages lack a comprehensive set of native vocabulary elements to directly capture complex habitat parameters (e.g., edaphic conditions, water regimes, topography, and species compositions). Building upon previous research exploring the enrichment of LCML and EAGLE with ecological and environmental constraints (such as methodologies documented in the JRC SEPLA project), future iterations will investigate how habitat contexts can be systematically derived as query-based labels from combined Land Cover and Land Use layers rather than functioning as isolated, mandatory descriptive attributes.
+
+### 7.5. Enhancing Accessibility via Practical Examples
+
+While the semantic mapping between EAGLE and ISO 19144 is mathematically and logically rigorous, it remains difficult to grasp for non-technical audiences and policy stakeholders:
+
+* **The Project Approach:** Future reporting and communication efforts will illustrate the benefits of this collaboration using concrete, real-world examples. Specifically, descriptive examples from **Annex C of ISO 19144-2 (LCML)**—such as complex multi-layered landscapes and agricultural management practices—will be integrated into user-facing documentation alongside references to the publicly available FAO geospatial web space.
 
 ---
 
@@ -292,15 +328,18 @@ In line with the *Recommendations* section of [`docs/spec.md`](spec.md), impleme
 The following operational, governance, domain-validation, and standardisation items lie outside the scope of the current software prototype and will be addressed in separate follow-up work packages:
 
 ### A.1 Deployment, Hosting & Operational Handover
+
 * **Production Deployment & Containerisation:** Packaging the application (e.g., Docker / OCI container) for deployment in EEA / EIONET or national agency infrastructure, including environment hardening, HTTPS/reverse-proxy configuration, and optional authentication.
 * **CI/CD & Release Management:** Setting up automated GitHub Actions / GitLab CI pipelines for continuous `pytest` execution, LinkML schema validation, and tagged semantic releases.
 * **Formal Code & Operations Handover:** Transferring repository ownership/maintenance workflows under EUPL-1.2, operational runbooks, and dependency update procedures (`uv`, Python 3.13+, `sssom`, `linkml`).
 
 ### A.2 Training, Capacity Building & User Onboarding
+
 * **Domain Expert & GIS Specialist Trainings:** Hands-on workshops for EEA, EIONET, and national land-monitoring teams on operating the web app, interpreting stratum/BCV logs, and curating the SSSOM YAML crosswalk without developer support.
 * **End-User Materials:** Creating step-by-step onboarding guides, video walkthroughs, and FAQ documentation tailored to non-technical nomenclature editors.
 
 ### A.3 Unverified Technical & Domain Open Points (Require Expert Sign-Off)
+
 * **Live FAO LChS Import Testing of Extensions:** While the plain LChS subset is aligned to `fao_lchs_profile.json` and `.lchs` conventions, importing files containing the project extension elements (`LU_LandUse`, `LC_GeneralCharacteristic`, `EagleCode`, `EagleBcv`) into `lchs.fao.org` has not yet been tested end-to-end.
 * **EAGLE Expert Confirmation of Semantic Interpretations:**
   * Confirming the **100% stratum cover rule** in [`src/mapping/cover.py`](../src/mapping/cover.py) (specifically counting conditional minima and treating exclusive elements as single alternatives).
@@ -310,10 +349,12 @@ The following operational, governance, domain-validation, and standardisation it
   * Formally agreeing on the element and code-list names in the **project extension** (`LU_LandUse`, `LC_GeneralCharacteristic`, `IrrigationType`, `WaterSource`, `IrrigationRegime`) before external file exchange.
 
 ### A.4 Broader Task 11 Standardisation & Registry Activities
+
 * **ISO Governance Participation:** Attendance and contributions to ISO TC 211 Plenaries, Advisory Group 13 (Land Cover & Land Use) meetings, and the ISO 19144-4 editing committee.
 * **Official FAO Registry Publication:** Formal submission, review, and publication of transformed European nomenclatures (CORINE Land Cover, CLCplus Core) into the **FAO Land Cover Legend Registry (LCLR)**.
 
 ### A.5 Future Technical Enhancements (Post-Prototype Roadmap)
+
 * **Headless Batch CLI / REST API:** Exposing the mapping engine as a headless service or CLI for automated integration into Copernicus / CLCplus Core data pipelines.
 * **Multi-Stratum Support:** Extending the forward mapper beyond single-stratum classes where vertical layering (e.g., agroforestry / orchard canopy over herbaceous understory) is explicitly encoded.
 * **Normative ISO 19144-3 Adoption:** Replacing the provisional `LU_LandUse` extension with the official ISO 19144-3 (LUML) encoding once published and supported by LChS.
