@@ -134,12 +134,10 @@ def _best_match(analysis: Analysis, vocab: Vocabulary, matcher: Matcher, systems
         f"**Best match: {best.ref.title}** · score {best.match.score:.2f}"
         + ("" if clear else f" · close to {ranked[1].ref.title} ({ranked[1].match.score:.2f})")
     )
-    st.caption(
-        "Ranked by how well the EAGLE elements of the description fit the bar code of each class: "
-        "a shared element counts fully, a parent, child or sibling element in part, and an element "
-        "the class excludes (value X) counts against it."
-    )
-    top = st.slider("Classes shown", 3, min(15, len(ranked)), 8, key="match_top")
+    st.caption("Shared elements count fully, parent, child or sibling elements in part, elements the class excludes (X) against it.")
+    label_col, slider_col = st.columns([1, 6], vertical_alignment="center")
+    label_col.markdown("Classes shown:")
+    top = slider_col.slider("Classes shown", 3, min(15, len(ranked)), 8, key="match_top", label_visibility="collapsed")
     st.html(ranking_table(ranked[:top], vocab))
 
 
