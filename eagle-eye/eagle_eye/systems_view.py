@@ -28,7 +28,7 @@ DESCRIPTION_COLOUR, CLASS_COLOUR = "#3b82f6", "#f59e0b"  # the two dots of the d
 
 _STYLE = f"""<style>
 .ee-rank {{ width: 100%; table-layout: fixed; border-collapse: collapse; font-size: .85rem; }}
-.ee-rank .bubble.conflict {{ white-space: normal; }}
+.ee-rank .bubble.conflict {{ white-space: normal; border-radius: 10px; line-height: 1.25; padding: 1px 8px; }}
 .ee-rank th {{ text-align: left; font-weight: 600; padding: 4px 8px; border-bottom: 1px solid rgba(128,128,128,.4); vertical-align: bottom; }}
 .ee-rank th .key {{ display: block; }}
 .ee-rank td {{ padding: 5px 8px; border-bottom: 1px solid rgba(128,128,128,.18); vertical-align: top; }}
