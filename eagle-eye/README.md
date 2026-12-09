@@ -98,6 +98,13 @@ or more EAGLE elements, with a confidence (●●●/●●○/●○○) and th
   *non-irrigated* becomes the element "No Irrigation".
 * **Patterns and parameters** are linked to the land cover they describe (*scattered* →
   Trees); a share applying to trees becomes Crown Cover Density.
+* **Quantifiers.** EAGLE has no element for degrees such as *predominantly*, *dominant*,
+  *mainly*, *sparse* or *occasional*. They are linked to the land cover they describe and
+  shown with the closest elements, flagged as approximations: *predominantly / dominant /
+  mainly / majority of* → Percentage Occurrence (a share: give the percentage as a value,
+  a majority is usually > 50 %), *sparse / occasional / rare / few* → Scattered Pattern
+  ("occurs only sporadically, is not dominating"). *Occasional grazing* stays the management
+  element of that name.
 
 The element pane shows each element's confidence, a "why this element" panel (reasons,
 definition, alternatives) and the context. Wording without a matching element (e.g.
