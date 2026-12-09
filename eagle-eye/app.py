@@ -51,6 +51,7 @@ with st.spinner("Starting EAGLE Eye… the first visit after a restart takes a m
     from eagle_eye.analysis import analyze
     from eagle_eye import isoexport, systems_view
     from eagle_eye.overrides import Override, clear_bcv, put, reanchor, remove, reset
+    from eagle_eye.prepare import tidy_for
     from eagle_eye.readers import SUPPORTED_TYPES, read_upload
     from eagle_eye.resolver import Resolver
     from eagle_eye.examples import examples_dir, load_examples
@@ -134,7 +135,9 @@ def load_sample():
     text = load_examples().get(label) if label else None
     if text is None:
         return
-    set_document(text, slug(label), keep_overrides=False)
+    tidied = tidy_for("", text)
+    set_document(tidied.text, slug(label), keep_overrides=False)
+    state.notice = tidied.summary or None
     state.mode = ANNOTATED
 
 
@@ -148,7 +151,9 @@ def load_upload():
         state.upload_error = str(err)
         return
     state.upload_error = None
-    set_document(text, file.name.rsplit(".", 1)[0], keep_overrides=False)
+    tidied = tidy_for(file.name, text)
+    set_document(tidied.text, file.name.rsplit(".", 1)[0], keep_overrides=False)
+    state.notice = tidied.summary or None
     state.mode = ANNOTATED
 
 
@@ -373,7 +378,7 @@ with left:
     if state.get("upload_error"):
         st.error(state.upload_error)
     if state.notice:
-        st.warning(state.notice)
+        (st.info if state.notice.startswith("Tidied") else st.warning)(state.notice)
     view_col, rerun_col = st.columns([3, 2], vertical_alignment="center")
     view_col.segmented_control("View", [ANNOTATED, EDIT], key="mode", label_visibility="collapsed")
     rerun_col.button(

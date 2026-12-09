@@ -48,6 +48,23 @@ every interaction, so adding, editing or removing a file needs no restart. Files
 with `.` or `_`, README files and empty files are skipped. Set `EAGLE_EYE_EXAMPLES_DIR` to
 read another folder (e.g. a mounted volume on a hosted deployment).
 
+## Tidying a text before the analysis
+
+Uploaded files and examples are tidied first (`eagle_eye/prepare.py`), so the analysis reads
+one sentence per sentence and nothing but words. The tidied text replaces the description
+(the Edit view shows it) and a note says what was done. Text typed or pasted in the Edit view
+is left as it is.
+
+* **Plain text:** special and invisible characters (non-breaking spaces, soft hyphens, tabs)
+  become plain spaces, `•`/`–` bullets become `- `, a short title line gets a blank line below
+  it, and lines that only wrap a sentence are joined. A sentence runs on to its next full stop
+  (`!`, `?`, `:` and `;` count too), even across lines and even when that full stop belongs
+  to an abbreviation: a wrong join does less harm than a cut through the middle of a sentence.
+  A blank line, a list item or a Markdown heading always starts a new block.
+* **Markdown** (`.md`, or text that looks like Markdown): parsed with markdown-it-py and
+  flattened. Emphasis, links, quotes and code markup go, headings and list items keep their own
+  lines, table rows become one line each, then the plain-text steps run.
+
 ## Correcting the result and exporting
 
 * **Change an element:** click a highlight; the panel above the element pane lets you pick a

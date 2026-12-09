@@ -31,6 +31,8 @@ def soft_wraps(text: str) -> frozenset[int]:
             continue
         if line.startswith("#") or _LIST_OR_HEADING.match(nxt):
             continue
+        if _LIST_OR_HEADING.match(line) and nxt[0].isupper():
+            continue  # a list item is a unit of its own; only a lower case line continues it
         wraps.add(m.start())
     return frozenset(wraps)
 
