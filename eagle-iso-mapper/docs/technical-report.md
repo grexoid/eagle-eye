@@ -51,11 +51,13 @@ Key achievements include:
 ### 2.1 Point of Origin: Task 11 Spec & Early Proposal (June 2025)
 
 The June 2025 Summary Report (*R. Grillmayer, EAA*) established the conceptual baseline for Task 11 by manually mapping three representative CORINE Land Cover classes from the Spatial Focus / CLCplus Core barcoding matrix into the FAO LChS tool:
+
 * **`CLC112`**: *Discontinuous urban fabric (30–80% artificially sealed)*
 * **`CLC212`**: *Permanently irrigated land (> 75% herbaceous crops (irrigated))*
 * **`CLC322`**: *Moors and heathland*
 
 That initial assessment surfaced two structural blockers to a traditional GIS transformation approach:
+
 1. **Conceptual Divergence:** ISO 19144-2 (LCML) models land cover from a *vegetation-ecology* perspective (explicit vertical strata, biophysical growth forms, bounded cover intervals), whereas EAGLE adopts a *remote-sensing* perspective (flat barcoding matrix with logical operators `BCV 1–5, X` and single-value factors).
 2. **Absence of Official XML Schemas (XSD):** The early proposal envisioned a UML-to-XSD derivation for EAGLE legends paired with **XSLT** transformations between ISO XML and EAGLE XML. However, neither ISO 19144-3 (LUML) nor an EAGLE *legend* model (as opposed to EAGLE data instances) possesses a published official XSD. Relying on XSLT would therefore have stalled implementation indefinitely.
 
@@ -72,6 +74,7 @@ Rather than waiting for formal UML/XSD artifacts or hardcoding brittle XML-to-Ex
 | **Maintainability** | Requires XSLT / XSD expertise | Requires editing Python code | **Domain experts edit YAML crosswalks live in the Web UI** |
 
 **Why LinkML + SSSOM?**
+
 * **LinkML (Linked Data Modeling Language)** provides an encoding-independent conceptual schema ([`eagle-iso-mapping.linkml.yaml`](../src/model/eagle-iso-mapping.linkml.yaml)) that automatically compiles to strongly typed Python/Pydantic v2 classes (`gen-pydantic`), JSON-LD contexts, and documentation—serving as the single source of truth without requiring an external XSD.
 * **SSSOM (Simple Standard for Sharing Ontological Mappings)** formalizes the crosswalk ([`eagle_iso_sssom.yaml`](../src/mapping/eagle_iso_sssom.yaml)) using W3C SKOS predicates (`skos:exactMatch`, `skos:closeMatch`, `skos:broadMatch`) and provenance metadata (`semmatch:ManualMappingCuration`, `semmatch:LogicalReasoning`). Every semantic decision is explicit, machine-readable, and auditable.
 
@@ -86,7 +89,9 @@ The prototype is structured into four decoupled layers:
 *Figure 1: End-to-end bidirectional transformation architecture between ISO 19144 (LCML) and EAGLE Matrix Excel (source: [`diagrams/bidi-transformation-graph.svg`](diagrams/bidi-transformation-graph.svg)).*
 
 ### 3.1 Canonical Domain Model (LinkML)
+
 Defined in [`src/model/eagle-iso-mapping.linkml.yaml`](../src/model/eagle-iso-mapping.linkml.yaml) and compiled on startup by [`run.py`](../run.py) into [`src/python/generated/eagle_iso_models.py`](../src/python/generated/eagle_iso_models.py), the canonical model centres on `LandUnit` (representing a legend class or spatial unit):
+
 * **`LandCoverComponent`** (specialised into `AbioticComponent`, `BioticComponent`, `WaterComponent`): holds `uri`, `code`, `label`, `bcv_operator` (`BarCodeValueEnum`), `iso_presence_type` (`ISOPresenceEnum`), `min_cover`, `max_cover`, and `stratum_id`.
 * **`LandUseAttribute`**: holds `uri`, `code`, `label`, `hilucs_code`, `iso_function_type`, `bcv_operator`, `iso_presence_type`, `functional_relationship`, and `temporal_relationship`.
 * **`LandCharacteristic`**: holds `uri`, `code`, `label`, `bcv_operator`, `iso_presence_type`, `characteristic_type`, `numeric_value`, and `unit`.
@@ -145,15 +150,19 @@ classDiagram
   LandUnit *-- "0..*" LandCharacteristic : land_characteristics
   LandCoverComponent o-- "0..*" LandCharacteristic : characteristics
 ```
+
 *Figure 2: Canonical LinkML class diagram (`LandUnit` and its LCC/LUA/LCH components). Pre-rendered SVG for Word export: [`diagrams/linkml_class-diagram.svg`](diagrams/linkml_class-diagram.svg) (source: [`diagrams/linkml-class-diagram.mermaid`](diagrams/linkml-class-diagram.mermaid)).*
 
 ### 3.2 Semantic Crosswalk Engine (`src/mapping/sssom_engine.py`)
+
 Powered by the official `sssom` Python library (`MappingSetDataFrame`), `SSSOMResolver` manages bidirectional concept resolution:
+
 * **Code-Based Identity:** Crosswalk subjects use stable code CURIEs (`eagle:LCC-1_1_1`, prefix `https://w3id.org/eagle/code/`), cleanly separated from the slug-based Eionet Data Dictionary URIs carried in Column A of the matrix. Resolution operates strictly on **code prefixes** rather than fragile label substrings (eliminating earlier false positives such as matching *"No Irrigation"* as irrigation or *"workshops"* as *"hops"*).
 * **Nearest-Ancestor Fallback:** The crosswalk explicitly maps 39 LCC concepts; the remaining 16 finer EAGLE concepts automatically inherit their nearest mapped ancestor (e.g., *Boulders* `LCC-1_2_2_1_1` ➔ *Mineral Fragments* `LCC-1_2_2_1` ➔ `LC_CoarseMineralFragments`).
 * **Authoritative Vocabulary Alignment:** Every crosswalk target is validated by automated tests against the extracted FAO LChS block library ([`src/mapping/fao_lchs_profile.json`](../src/mapping/fao_lchs_profile.json)) and every exported EAGLE row pulls its official Eionet URI, label, and hierarchy level from [`src/mapping/eagle_concepts.json`](../src/mapping/eagle_concepts.json).
 
 ### 3.3 Forward Pipeline: EAGLE Excel ➔ ISO 19144 `.lchs` (`src/mapping/eagle_to_iso.py`)
+
 * **Fast Single-Sheet Ingestion:** Full `openpyxl` loading of the 2.3 MB EAGLE workbook previously took 15–27 s. The parser now inspects sheet headers in read-only mode to list only valid barcoding sheets (containing `Class Code` headers, filtering out horizontal taxonomy diagrams) and loads only the selected sheet's values (`load_matrix`, ~0.5 s), completing a full run in ~2 seconds.
 * **Relational LChS XML Generation:** `LchsXmlGenerator` constructs the native relational XML tree (`LC_Legend` ➔ `objects` ➔ `LC_Class`, `LC_HorizontalPatterns`, `LC_Strata`, `LC_Properties`, `LC_Characteristics`, and optionally `LU_LandUse`), populating the numeric `BlockID` and `CharacteristicID` fields from [`src/mapping/fao.py`](../src/mapping/fao.py) that the FAO LChS software uses for internal joins.
 
@@ -173,9 +182,11 @@ graph TD
     end
     style Reverse fill:transparent,stroke:#8a8a8a
 ```
+
 *Figure 3: EAGLE Excel ➔ ISO 19144 `.lchs` transformation pipeline. Pre-rendered SVG for Word export: [`diagrams/eagle-to-iso.svg`](diagrams/eagle-to-iso.svg) (source: [`diagrams/eagle-to-iso.mmd`](diagrams/eagle-to-iso.mmd)).*
 
 ### 3.4 Reverse Pipeline: ISO 19144 `.lchs` / XML ➔ EAGLE Excel (`src/mapping/iso_to_eagle.py`)
+
 * **Dual-Format XML Parsing:** `LchsXmlParser` auto-detects and parses both official relational LChS XML and flat hierarchical XML (`LegendClass`), stripping namespaces for resilience.
 * **Lossless Extension Round-Trip:** Reads both plain FAO `.lchs` files and extended `.lchs` files (restoring `LU_LandUse`, `LC_Characteristics` with `CharacteristicCode`, exact `EagleCode` concepts, and exact `EagleBcv` values 4 and 5). Unmatched ISO blocks receive dedicated matrix rows (`LCC-Custom-<BlockName>`) rather than colliding.
 * **Matrix-Ordered Excel Export:** `EagleExcelExporter` generates a formatted vertical EAGLE barcoding sheet with standard headers, Eionet URIs, official labels, levels, and numeric factors, sorted in canonical EAGLE matrix order (section ➔ numeric code segments, keeping parent concepts directly above their children).
@@ -199,7 +210,9 @@ graph TD
 *Figure 4: ISO 19144 `.lchs` ➔ EAGLE Matrix Excel transformation pipeline. Pre-rendered SVG for Word export: [`diagrams/iso-to-eagle.svg`](diagrams/iso-to-eagle.svg) (source: [`diagrams/iso-to-eagle.mmd`](diagrams/iso-to-eagle.mmd)).*
 
 ### 3.5 Interactive Web Application (`app.py`)
+
 Built with Streamlit (`>=1.67.0`), the web UI exposes three workspaces:
+
 1. **EAGLE ➔ ISO Tab:** Workbook upload, automatic barcoding sheet detection, a toggle for *Include land use and all land characteristics (extension)* vs. plain LChS subset, live progress bar and 40-line rolling log, and `.lchs` download.
 2. **ISO ➔ EAGLE Tab:** `.lchs` / `.xml` upload, well-formedness validation, fuzzy-matching and parser-mode controls, and `.xlsx` download.
 3. **Mapping & Schema Config Tab:** Displays the live SSSOM DataFrame alongside a syntax-highlighted `streamlit-ace` YAML editor (inside a form to prevent rerun flicker) that validates, persists, and hot-reloads `eagle_iso_sssom.yaml`, plus a read-only viewer for the active LinkML schema.
@@ -223,6 +236,7 @@ Built with Streamlit (`>=1.67.0`), the web UI exposes three workspaces:
 Testing the prototype against the CORINE benchmark classes and the live FAO LChS tool resolved several key semantic and technical challenges identified in [`docs/spec.md`](spec.md) and the June 2025 report (detailed further in [`docs/mapping.md`](mapping.md)):
 
 ### 4.1 Bar Code Values (BCV) ↔ ISO Presence Types
+
 The FAO LChS tool recognises exactly four element presence types: `Fixed`, `Conditional Temporal`, `Exclusive`, and `Precluded` (note: there is no plain `Conditional` in the tool's own exports).
 
 | EAGLE BCV | EAGLE Semantics | ISO 19144-2 / FAO LChS Presence Type | Semantic Fidelity Note |
@@ -237,6 +251,7 @@ The FAO LChS tool recognises exactly four element presence types: `Fixed`, `Cond
 *Finding:* Plain LChS cannot distinguish BCV 2, 4, and 5 upon reverse mapping. The mapper explicitly logs this loss per class and provides `EagleBcv` in extension mode to guarantee lossless round-tripping.
 
 ### 4.2 Cover Ranges, EAGLE Factors & The 100% Stratum Rule
+
 * **XML Encoding:** ISO 19144-2 models cover as a range; FAO LChS serialises it as two repeated `<cover>` tags (min, max), not `<minCoverage>`/`<maxCoverage>`.
 * **Factor Ambiguity:** As flagged in the June 2025 report, EAGLE stores only a single midpoint *Factor* (e.g., `0.55` for `30–80%`, `0.875` / `0.75` for `75–100%`), losing interval width. The prototype maps only verified intervals and leaves unknown factors (such as `0.5`, `0.375`, or default `1.0`) as open `0–100%` ranges with a log warning rather than fabricating artificial bounds.
 * **Stratum Balancing ([`src/mapping/cover.py`](../src/mapping/cover.py)):** Because all elements of a class share one stratum, the balancer enforces $\sum \text{min} \le 100 \le \sum \text{max}$:
@@ -246,13 +261,17 @@ The FAO LChS tool recognises exactly four element presence types: `Fixed`, `Cond
   * Minima exceeding 100% are scaled down proportionally with a warning; maxima below 100% are logged without inventing cover.
 
 ### 4.3 Land Use, Characteristics & Irrigation Extension
+
 Because ISO 19144-3 (LUML) is not yet implemented in LChS and ISO 19144-2 lacks standardised code lists for irrigation methods, water sources, or general EAGLE characteristics, the prototype implements a clean **project extension** ([`src/mapping/eagle_iso_extensions.yaml`](../src/mapping/eagle_iso_extensions.yaml), UML in [`docs/diagrams/irrigation-extension.puml`](diagrams/irrigation-extension.puml)):
+
 * **Land Use:** Written as `LU_LandUse` carrying `LandUseCode`, `hilucsCode`, `LandUseLabel`, `LandUseURI`, `elementPresenceType`, `functionalRelationship`, and `temporalRelationship`.
 * **Land Characteristics:** Classified by longest EAGLE code prefix into five typed classes: `LC_IrrigationCharacteristic`, `LC_WaterRegimeCharacteristic`, `LC_CultivationCharacteristic`, `LC_ManagementCharacteristic`, and `LC_GeneralCharacteristic` (added because most of the 787 EAGLE characteristics fall outside the four domain-specific classes), while rice (*Oryza sativa*) and hops (*Humulus lupulus*) remain `LC_FloristicAspectsCharacteristic`.
 * **Irrigation Code Lists:** Defines ISO-style `IrrigationType` (including `gravitySurface`, `manual`, `unspecified` for lossless EAGLE mapping), `WaterSource`, and `IrrigationRegime`. In **plain LChS mode**, these automatically collapse to the FAO tool's three native values (`Surface`, `Sprinkler`, `Drip`).
 
 ### 4.4 FAO LChS Tool (`lchs.fao.org`) Interoperability Findings
+
 Direct inspection of the FAO LChS tool revealed three critical implementation requirements:
+
 1. **File Extension Matters:** The tool selects its importer by extension. `.lchs` triggers the native relational importer; `.xml` triggers a legacy translator that fails with *"no translator available for XML"*. Downloads therefore use `.lchs`.
 2. **Numeric ID Joins:** The tool joins `LC_Properties` and `LC_Characteristics` to its internal block library by numeric `BlockID` and `CharacteristicID`, not by `BlockReference` string. Without these IDs (now injected via `fao_lchs_profile.json`), classes load empty.
 3. **Biotic Attachment:** Characteristics (irrigation, floristic species) must attach to a vegetation block; attaching them to abiotic blocks is rejected by LChS.
@@ -262,6 +281,7 @@ Direct inspection of the FAO LChS tool revealed three critical implementation re
 ## 5. Verification & Quality Assurance
 
 The prototype is verified by an automated **`pytest` suite of 66 tests** in [`tests/test_mapper.py`](../tests/test_mapper.py) covering:
+
 * **Crosswalk & Vocabulary Integrity:** Verifies every SSSOM row against the shared EAGLE vocabulary and the FAO LChS block library; ensures all 55 LCC concepts resolve to a valid FAO block and every exported row carries its official Eionet URI, label, and matrix order.
 * **Semantic Rules & Edge Cases:** Tests BCV 1–5/X mappings, `Precluded` handling, factor-to-cover conversion, unknown factor warnings, stratum 100% balancing (scaling, leaf-only summation, exclusive alternatives), and code-prefix vs. label disambiguation.
 * **FAO LChS Compatibility:** Confirms numeric `BlockID`/`CharacteristicID` attachment, FAO presence type compliance, and plain LChS subset filtering (3 irrigation types, no extension leakage).
