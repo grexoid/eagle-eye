@@ -120,9 +120,13 @@ class ISOPresenceEnum(str, Enum):
     """
     Mandatory presence (maps to BCV 3)
     """
+    ConditionalTemporal = "ConditionalTemporal"
+    """
+    Conditional temporal presence, the FAO LChS tool's presence type for optional elements (BCV 1)
+    """
     Conditional = "Conditional"
     """
-    Conditional presence
+    Conditional presence (older files; read as ConditionalTemporal)
     """
     Optional = "Optional"
     """
@@ -191,8 +195,9 @@ class LandCoverComponent(ConfiguredBaseModel):
 
     uri: Optional[str] = Field(default=None, description="""Persistent identifier from the Eionet Data Dictionary.""", json_schema_extra = { "linkml_meta": {'domain_of': ['LandCoverComponent', 'LandUseAttribute', 'LandCharacteristic']} })
     label: Optional[str] = Field(default=None, json_schema_extra = { "linkml_meta": {'domain_of': ['LandCoverComponent', 'LandUseAttribute', 'LandCharacteristic']} })
-    bcv_operator: Optional[BarCodeValueEnum] = Field(default=None, description="""EAGLE Bar Code Value assigned to the element.""", json_schema_extra = { "linkml_meta": {'domain_of': ['LandCoverComponent']} })
-    iso_presence_type: Optional[ISOPresenceEnum] = Field(default=None, description="""Equivalent ISO 19144-2 PresenceType.""", json_schema_extra = { "linkml_meta": {'domain_of': ['LandCoverComponent']} })
+    code: Optional[str] = Field(default=None, description="""EAGLE concept code (e.g. LCH-5_1_4_5_4); keys the extension vocabulary.""", json_schema_extra = { "linkml_meta": {'domain_of': ['LandCoverComponent', 'LandUseAttribute', 'LandCharacteristic']} })
+    bcv_operator: Optional[BarCodeValueEnum] = Field(default=None, description="""EAGLE Bar Code Value assigned to the element.""", json_schema_extra = { "linkml_meta": {'domain_of': ['LandCoverComponent', 'LandUseAttribute', 'LandCharacteristic']} })
+    iso_presence_type: Optional[ISOPresenceEnum] = Field(default=None, description="""Equivalent ISO 19144-2 PresenceType.""", json_schema_extra = { "linkml_meta": {'domain_of': ['LandCoverComponent', 'LandUseAttribute', 'LandCharacteristic']} })
     min_cover: Optional[int] = Field(default=None, description="""Minimum percentage cover threshold (0-100%).""", json_schema_extra = { "linkml_meta": {'domain_of': ['LandCoverComponent']} })
     max_cover: Optional[int] = Field(default=None, description="""Maximum percentage cover threshold (0-100%).""", json_schema_extra = { "linkml_meta": {'domain_of': ['LandCoverComponent']} })
     stratum_id: Optional[int] = Field(default=None, description="""Vertical layer/stratum ID in ISO LCML.""", json_schema_extra = { "linkml_meta": {'domain_of': ['LandCoverComponent']} })
@@ -209,8 +214,9 @@ class AbioticComponent(LandCoverComponent):
     surface_material: Optional[str] = Field(default=None, json_schema_extra = { "linkml_meta": {'domain_of': ['AbioticComponent']} })
     uri: Optional[str] = Field(default=None, description="""Persistent identifier from the Eionet Data Dictionary.""", json_schema_extra = { "linkml_meta": {'domain_of': ['LandCoverComponent', 'LandUseAttribute', 'LandCharacteristic']} })
     label: Optional[str] = Field(default=None, json_schema_extra = { "linkml_meta": {'domain_of': ['LandCoverComponent', 'LandUseAttribute', 'LandCharacteristic']} })
-    bcv_operator: Optional[BarCodeValueEnum] = Field(default=None, description="""EAGLE Bar Code Value assigned to the element.""", json_schema_extra = { "linkml_meta": {'domain_of': ['LandCoverComponent']} })
-    iso_presence_type: Optional[ISOPresenceEnum] = Field(default=None, description="""Equivalent ISO 19144-2 PresenceType.""", json_schema_extra = { "linkml_meta": {'domain_of': ['LandCoverComponent']} })
+    code: Optional[str] = Field(default=None, description="""EAGLE concept code (e.g. LCH-5_1_4_5_4); keys the extension vocabulary.""", json_schema_extra = { "linkml_meta": {'domain_of': ['LandCoverComponent', 'LandUseAttribute', 'LandCharacteristic']} })
+    bcv_operator: Optional[BarCodeValueEnum] = Field(default=None, description="""EAGLE Bar Code Value assigned to the element.""", json_schema_extra = { "linkml_meta": {'domain_of': ['LandCoverComponent', 'LandUseAttribute', 'LandCharacteristic']} })
+    iso_presence_type: Optional[ISOPresenceEnum] = Field(default=None, description="""Equivalent ISO 19144-2 PresenceType.""", json_schema_extra = { "linkml_meta": {'domain_of': ['LandCoverComponent', 'LandUseAttribute', 'LandCharacteristic']} })
     min_cover: Optional[int] = Field(default=None, description="""Minimum percentage cover threshold (0-100%).""", json_schema_extra = { "linkml_meta": {'domain_of': ['LandCoverComponent']} })
     max_cover: Optional[int] = Field(default=None, description="""Maximum percentage cover threshold (0-100%).""", json_schema_extra = { "linkml_meta": {'domain_of': ['LandCoverComponent']} })
     stratum_id: Optional[int] = Field(default=None, description="""Vertical layer/stratum ID in ISO LCML.""", json_schema_extra = { "linkml_meta": {'domain_of': ['LandCoverComponent']} })
@@ -229,8 +235,9 @@ class BioticComponent(LandCoverComponent):
     crown_cover_density: Optional[int] = Field(default=None, json_schema_extra = { "linkml_meta": {'domain_of': ['BioticComponent']} })
     uri: Optional[str] = Field(default=None, description="""Persistent identifier from the Eionet Data Dictionary.""", json_schema_extra = { "linkml_meta": {'domain_of': ['LandCoverComponent', 'LandUseAttribute', 'LandCharacteristic']} })
     label: Optional[str] = Field(default=None, json_schema_extra = { "linkml_meta": {'domain_of': ['LandCoverComponent', 'LandUseAttribute', 'LandCharacteristic']} })
-    bcv_operator: Optional[BarCodeValueEnum] = Field(default=None, description="""EAGLE Bar Code Value assigned to the element.""", json_schema_extra = { "linkml_meta": {'domain_of': ['LandCoverComponent']} })
-    iso_presence_type: Optional[ISOPresenceEnum] = Field(default=None, description="""Equivalent ISO 19144-2 PresenceType.""", json_schema_extra = { "linkml_meta": {'domain_of': ['LandCoverComponent']} })
+    code: Optional[str] = Field(default=None, description="""EAGLE concept code (e.g. LCH-5_1_4_5_4); keys the extension vocabulary.""", json_schema_extra = { "linkml_meta": {'domain_of': ['LandCoverComponent', 'LandUseAttribute', 'LandCharacteristic']} })
+    bcv_operator: Optional[BarCodeValueEnum] = Field(default=None, description="""EAGLE Bar Code Value assigned to the element.""", json_schema_extra = { "linkml_meta": {'domain_of': ['LandCoverComponent', 'LandUseAttribute', 'LandCharacteristic']} })
+    iso_presence_type: Optional[ISOPresenceEnum] = Field(default=None, description="""Equivalent ISO 19144-2 PresenceType.""", json_schema_extra = { "linkml_meta": {'domain_of': ['LandCoverComponent', 'LandUseAttribute', 'LandCharacteristic']} })
     min_cover: Optional[int] = Field(default=None, description="""Minimum percentage cover threshold (0-100%).""", json_schema_extra = { "linkml_meta": {'domain_of': ['LandCoverComponent']} })
     max_cover: Optional[int] = Field(default=None, description="""Maximum percentage cover threshold (0-100%).""", json_schema_extra = { "linkml_meta": {'domain_of': ['LandCoverComponent']} })
     stratum_id: Optional[int] = Field(default=None, description="""Vertical layer/stratum ID in ISO LCML.""", json_schema_extra = { "linkml_meta": {'domain_of': ['LandCoverComponent']} })
@@ -247,8 +254,9 @@ class WaterComponent(LandCoverComponent):
     salinity: Optional[str] = Field(default=None, json_schema_extra = { "linkml_meta": {'domain_of': ['WaterComponent']} })
     uri: Optional[str] = Field(default=None, description="""Persistent identifier from the Eionet Data Dictionary.""", json_schema_extra = { "linkml_meta": {'domain_of': ['LandCoverComponent', 'LandUseAttribute', 'LandCharacteristic']} })
     label: Optional[str] = Field(default=None, json_schema_extra = { "linkml_meta": {'domain_of': ['LandCoverComponent', 'LandUseAttribute', 'LandCharacteristic']} })
-    bcv_operator: Optional[BarCodeValueEnum] = Field(default=None, description="""EAGLE Bar Code Value assigned to the element.""", json_schema_extra = { "linkml_meta": {'domain_of': ['LandCoverComponent']} })
-    iso_presence_type: Optional[ISOPresenceEnum] = Field(default=None, description="""Equivalent ISO 19144-2 PresenceType.""", json_schema_extra = { "linkml_meta": {'domain_of': ['LandCoverComponent']} })
+    code: Optional[str] = Field(default=None, description="""EAGLE concept code (e.g. LCH-5_1_4_5_4); keys the extension vocabulary.""", json_schema_extra = { "linkml_meta": {'domain_of': ['LandCoverComponent', 'LandUseAttribute', 'LandCharacteristic']} })
+    bcv_operator: Optional[BarCodeValueEnum] = Field(default=None, description="""EAGLE Bar Code Value assigned to the element.""", json_schema_extra = { "linkml_meta": {'domain_of': ['LandCoverComponent', 'LandUseAttribute', 'LandCharacteristic']} })
+    iso_presence_type: Optional[ISOPresenceEnum] = Field(default=None, description="""Equivalent ISO 19144-2 PresenceType.""", json_schema_extra = { "linkml_meta": {'domain_of': ['LandCoverComponent', 'LandUseAttribute', 'LandCharacteristic']} })
     min_cover: Optional[int] = Field(default=None, description="""Minimum percentage cover threshold (0-100%).""", json_schema_extra = { "linkml_meta": {'domain_of': ['LandCoverComponent']} })
     max_cover: Optional[int] = Field(default=None, description="""Maximum percentage cover threshold (0-100%).""", json_schema_extra = { "linkml_meta": {'domain_of': ['LandCoverComponent']} })
     stratum_id: Optional[int] = Field(default=None, description="""Vertical layer/stratum ID in ISO LCML.""", json_schema_extra = { "linkml_meta": {'domain_of': ['LandCoverComponent']} })
@@ -263,6 +271,9 @@ class LandUseAttribute(ConfiguredBaseModel):
 
     uri: Optional[str] = Field(default=None, description="""Persistent identifier from the Eionet Data Dictionary.""", json_schema_extra = { "linkml_meta": {'domain_of': ['LandCoverComponent', 'LandUseAttribute', 'LandCharacteristic']} })
     label: Optional[str] = Field(default=None, json_schema_extra = { "linkml_meta": {'domain_of': ['LandCoverComponent', 'LandUseAttribute', 'LandCharacteristic']} })
+    code: Optional[str] = Field(default=None, description="""EAGLE concept code (e.g. LCH-5_1_4_5_4); keys the extension vocabulary.""", json_schema_extra = { "linkml_meta": {'domain_of': ['LandCoverComponent', 'LandUseAttribute', 'LandCharacteristic']} })
+    bcv_operator: Optional[BarCodeValueEnum] = Field(default=None, description="""EAGLE Bar Code Value assigned to the element.""", json_schema_extra = { "linkml_meta": {'domain_of': ['LandCoverComponent', 'LandUseAttribute', 'LandCharacteristic']} })
+    iso_presence_type: Optional[ISOPresenceEnum] = Field(default=None, description="""Equivalent ISO 19144-2 PresenceType.""", json_schema_extra = { "linkml_meta": {'domain_of': ['LandCoverComponent', 'LandUseAttribute', 'LandCharacteristic']} })
     hilucs_code: Optional[str] = Field(default=None, json_schema_extra = { "linkml_meta": {'domain_of': ['LandUseAttribute']} })
     iso_function_type: Optional[str] = Field(default=None, json_schema_extra = { "linkml_meta": {'domain_of': ['LandUseAttribute']} })
     functional_relationship: Optional[FunctionalRelationshipEnum] = Field(default=None, json_schema_extra = { "linkml_meta": {'domain_of': ['LandUseAttribute']} })
@@ -277,6 +288,9 @@ class LandCharacteristic(ConfiguredBaseModel):
 
     uri: Optional[str] = Field(default=None, description="""Persistent identifier from the Eionet Data Dictionary.""", json_schema_extra = { "linkml_meta": {'domain_of': ['LandCoverComponent', 'LandUseAttribute', 'LandCharacteristic']} })
     label: Optional[str] = Field(default=None, json_schema_extra = { "linkml_meta": {'domain_of': ['LandCoverComponent', 'LandUseAttribute', 'LandCharacteristic']} })
+    code: Optional[str] = Field(default=None, description="""EAGLE concept code (e.g. LCH-5_1_4_5_4); keys the extension vocabulary.""", json_schema_extra = { "linkml_meta": {'domain_of': ['LandCoverComponent', 'LandUseAttribute', 'LandCharacteristic']} })
+    bcv_operator: Optional[BarCodeValueEnum] = Field(default=None, description="""EAGLE Bar Code Value assigned to the element.""", json_schema_extra = { "linkml_meta": {'domain_of': ['LandCoverComponent', 'LandUseAttribute', 'LandCharacteristic']} })
+    iso_presence_type: Optional[ISOPresenceEnum] = Field(default=None, description="""Equivalent ISO 19144-2 PresenceType.""", json_schema_extra = { "linkml_meta": {'domain_of': ['LandCoverComponent', 'LandUseAttribute', 'LandCharacteristic']} })
     characteristic_type: Optional[str] = Field(default=None, json_schema_extra = { "linkml_meta": {'domain_of': ['LandCharacteristic']} })
     numeric_value: Optional[float] = Field(default=None, json_schema_extra = { "linkml_meta": {'domain_of': ['LandCharacteristic']} })
     unit: Optional[str] = Field(default=None, json_schema_extra = { "linkml_meta": {'domain_of': ['LandCharacteristic']} })

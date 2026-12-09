@@ -52,6 +52,10 @@ class Item:
     bcv: str | None = None  # bar code value suggested from the text: X, 1, 2, 3, 4, 5
     bcv_reasons: list[str] = field(default_factory=list)
     bcv_basis: str = "cue"  # cue (explicit wording) | assumed (no cue) | manual
+    # What the CLCplus barcodes would give instead of the value above (see eagle_eye.analysis.CLCPLUS_LISTS); a note only.
+    other_bcv: str | None = None
+    other_label: str = ""
+    other_note: str = ""
 
 
 @dataclass
@@ -68,6 +72,9 @@ class Mention:
     items: list[Item] = field(default_factory=list)  # set by the resolver
     alternatives: list[Ranked] = field(default_factory=list)
     applies_to: int | None = None  # id of the LCC mention a pattern / parameter describes
+    section: str | None = None  # guide section the wording stands in (see eagle_eye.sections)
+    section_title: str = ""
+    muted: bool = False  # named, but not part of the class (generalisation advice, an instance of another class)
 
     @property
     def concept(self) -> str | None:
@@ -94,6 +101,9 @@ class Entry:
     bcv: str | None = None
     bcv_reasons: list[str] = field(default_factory=list)
     bcv_basis: str = "cue"
+    other_bcv: str | None = None
+    other_label: str = ""
+    other_note: str = ""
 
 
 @dataclass
@@ -120,12 +130,14 @@ class Analysis:
                     "entries": entries_of.get(m.id, []),
                     "negated": any(i.negated for i in m.items),
                     "manual": any(i.origin != "automatic" for i in m.items),
+                    "muted": m.muted,
                     "tip": " · ".join(
                         part
                         for part in (
                             m.block,
                             ", ".join(i.code for i in m.items if i.code),
                             "BCV " + "/".join(dict.fromkeys(i.bcv for i in m.items if i.bcv)) if any(i.bcv for i in m.items) else "",
+                            f"under '{m.section_title}'" + (" (not part of the class)" if m.muted else "") if m.section else "",
                             m.note,
                         )
                         if part
@@ -150,6 +162,9 @@ class Analysis:
                     "bcv": e.bcv,
                     "bcvReasons": e.bcv_reasons,
                     "bcvBasis": e.bcv_basis,
+                    "otherBcv": e.other_bcv,
+                    "otherLabel": e.other_label,
+                    "otherNote": e.other_note,
                 }
                 for e in self.entries
             ],

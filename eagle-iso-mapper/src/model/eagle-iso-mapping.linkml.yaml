@@ -30,6 +30,7 @@ classes:
     slots:
       - uri
       - label
+      - code
       - bcv_operator
       - iso_presence_type
       - min_cover
@@ -65,6 +66,9 @@ classes:
     slots:
       - uri
       - label
+      - code
+      - bcv_operator
+      - iso_presence_type
       - hilucs_code
       - iso_function_type
       - functional_relationship
@@ -75,6 +79,9 @@ classes:
     slots:
       - uri
       - label
+      - code
+      - bcv_operator
+      - iso_presence_type
       - characteristic_type
       - numeric_value
       - unit
@@ -94,6 +101,9 @@ slots:
     description: "Persistent identifier from the Eionet Data Dictionary."
   label:
     range: string
+  code:
+    range: string
+    description: "EAGLE concept code (e.g. LCH-5_1_4_5_4); keys the extension vocabulary."
   geometry_type:
     range: string
     description: "Spatial representation type (e.g. Polygon, GridCell_1ha)."
@@ -183,8 +193,10 @@ enums:
     permissible_values:
       Fixed:
         description: "Mandatory presence (maps to BCV 3)"
+      ConditionalTemporal:
+        description: "Conditional temporal presence, the FAO LChS tool's presence type for optional elements (BCV 1)"
       Conditional:
-        description: "Conditional presence"
+        description: "Conditional presence (older files; read as ConditionalTemporal)"
       Optional:
         description: "Optional presence (maps to BCV 1)"
       Exclusive:

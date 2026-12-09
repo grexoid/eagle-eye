@@ -30,6 +30,18 @@ class SSSOMResolver:
         self.prefix_map: Dict[str, str] = {}
         self.load()
 
+    _BLOCK_ALIASES = {
+        "LC_BuiltUpSurface": ("LC_BuildUpSurface",),
+        "LC_BareSoil": ("LC_Soil",),
+        "LC_VegetationElement": ("LC_Vegetation",),
+        "LC_Tree": ("LC_Trees",),
+        "LC_Shrub": ("LC_Shrubs",),
+        "LC_NaturalSurfaceElement": ("LC_NaturalSurfaces",),
+        "LC_LichenAndMoss": ("LC_LichenAndMosses",),
+        "LC_Building": ("LC_Buildings",),
+        "LC_Graminoid": ("LC_Graminoids",),
+    }
+
     def load(self):
         """Loads and parses the SSSOM YAML file using python sssom."""
         if not self.sssom_path.exists():
@@ -41,7 +53,7 @@ class SSSOMResolver:
         mappings_list = raw_data.get("mappings", [])
         self.metadata = {k: v for k, v in raw_data.items() if k != "mappings"}
         self.prefix_map = self.metadata.pop("prefixes", {
-            "eagle": "https://dd.eionet.europa.eu/vocabulary/landcover/eagle/",
+            "eagle": "https://w3id.org/eagle/code/",
             "iso": "https://standards.isotc211.org/19144/",
             "skos": "http://www.w3.org/2004/02/skos/core#"
         })
@@ -99,9 +111,10 @@ class SSSOMResolver:
             existing = self.reverse_map.get(obj_id)
             should_update = True
             if existing:
-                if existing.get("predicate_id") == "skos:exactMatch" and pred != "skos:exactMatch":
+                rank = {"skos:exactMatch": 3, "skos:closeMatch": 2}  # exact beats close beats broad; equal: the later row
+                if rank.get(pred, 1) < rank.get(existing.get("predicate_id"), 1):
                     should_update = False
-                elif existing.get("subject_id") == "eagle:BCV-2" and sub_id == "eagle:BCV-5":
+                elif existing.get("subject_id") == "eagle:BCV-2" and sub_id in ("eagle:BCV-4", "eagle:BCV-5"):
                     should_update = False
 
             if should_update:
@@ -110,33 +123,33 @@ class SSSOMResolver:
                 if obj_label:
                     self.reverse_map[obj_label.lower().strip()] = entry
 
-            # Add common ISO variations (e.g. LC_BuiltUpSurface -> LC_BuildUpSurface)
-            if "buildupsurface" in obj_norm.lower() or "builtupsurface" in obj_norm.lower():
-                self.reverse_map["LC_BuiltUpSurface"] = entry
-                self.reverse_map["LC_BuildUpSurface"] = entry
-            if "vegetation" in obj_norm.lower():
-                self.reverse_map["LC_VegetationElement"] = entry
-            if "soil" in obj_norm.lower():
-                self.reverse_map["LC_BareSoil"] = entry
-                self.reverse_map["LC_Soil"] = entry
-            if "tree" in obj_norm.lower():
-                self.reverse_map["LC_Trees"] = entry
-                self.reverse_map["LC_Tree"] = entry
-            if "shrub" in obj_norm.lower():
-                self.reverse_map["LC_Shrubs"] = entry
-                self.reverse_map["LC_Shrub"] = entry
-            if "naturalsurface" in obj_norm.lower():
-                self.reverse_map["LC_NaturalSurfaceElement"] = entry
-                self.reverse_map["LC_NaturalSurfaces"] = entry
-            if "lichen" in obj_norm.lower() or "moss" in obj_norm.lower():
-                self.reverse_map["LC_LichenAndMoss"] = entry
-                self.reverse_map["LC_LichenAndMosses"] = entry
-            if "building" in obj_norm.lower():
-                self.reverse_map["LC_Building"] = entry
-                self.reverse_map["LC_Buildings"] = entry
-            if "graminoid" in obj_norm.lower():
-                self.reverse_map["LC_Graminoid"] = entry
-                self.reverse_map["LC_Graminoids"] = entry
+            if not should_update:  # a broader match must not take the aliases of the exact one
+                continue
+
+            # Spellings older files use for a block: exact names only. A substring test ("soil" in LC_SoilSandDeposits...,
+            # "builtupsurface" in LC_NonBuiltUpSurface) made unrelated blocks take over the alias of the real one.
+            for alias in self._BLOCK_ALIASES.get(obj_norm, ()):
+                self.reverse_map[alias] = entry
+
+    def resolve_block(self, code: Optional[str]) -> Tuple[Optional[Dict[str, Any]], str]:
+        """The ISO block of an EAGLE concept by its CODE: its own row, else the row of the nearest ancestor
+        (LCC-1_2_1_1 -> LCC-1_2_1 -> LCC-1_2). Returns (row, "exact" | "ancestor" | "none").
+
+        Labels are not used: matching them by substring mapped concepts to the wrong block."""
+        code = (code or "").strip()
+        if not code:
+            return None, "none"
+        entry = self.forward_map.get(f"eagle:{code}") or self.forward_map.get(code)
+        if entry:
+            return entry, "exact"
+        parts = code.split("_")
+        while len(parts) > 1:
+            parts.pop()
+            parent = "_".join(parts)
+            entry = self.forward_map.get(f"eagle:{parent}") or self.forward_map.get(parent)
+            if entry:
+                return entry, "ancestor"
+        return None, "none"
 
     def resolve_eagle_to_iso(self, eagle_id_or_code: str, label: Optional[str] = None) -> Optional[Dict[str, Any]]:
         """Resolves an EAGLE concept to an ISO concept."""
@@ -210,21 +223,21 @@ class SSSOMResolver:
         # Fallback heuristics
         if val_str in ["3", "BCV_3"]:
             return ISOPresenceEnum.Fixed
-        elif val_str in ["2", "5", "BCV_2", "BCV_5"]:
+        elif val_str in ["2", "4", "5", "BCV_2", "BCV_4", "BCV_5"]:
             return ISOPresenceEnum.Exclusive
         elif val_str in ["1", "BCV_1"]:
-            return ISOPresenceEnum.Conditional
+            return ISOPresenceEnum.ConditionalTemporal
         elif val_str.upper() in ["X", "BCV_X"]:
             return ISOPresenceEnum.Precluded if "Precluded" in ISOPresenceEnum.__members__ else ISOPresenceEnum.Exclusive
 
-        return ISOPresenceEnum.Conditional
+        return ISOPresenceEnum.ConditionalTemporal
 
     def map_presence_to_bcv(self, presence_val: Any) -> BarCodeValueEnum:
         """Maps ISO Presence Type back to EAGLE BarCodeValueEnum."""
         if not presence_val:
             return BarCodeValueEnum.BCV_1
 
-        val_str = getattr(presence_val, "value", str(presence_val)).strip()
+        val_str = getattr(presence_val, "value", str(presence_val)).strip().replace(" ", "")  # "Conditional Temporal"
 
         # Check in SSSOM reverse index
         for prefix in [f"iso:PresenceType_{val_str}", f"PresenceType_{val_str}", val_str]:
@@ -248,45 +261,43 @@ class SSSOMResolver:
 
         return BarCodeValueEnum.BCV_1
 
-    def factor_to_coverage(self, factor_val: Any) -> Tuple[Optional[int], Optional[int]]:
-        """Maps EAGLE Factor back to Min/Max cover thresholds."""
-        if factor_val is None:
-            return None, None
+    # EAGLE factors known to stand for a cover interval. A factor is the middle of its interval (0.55 = 30-80%,
+    # 0.875 = 75-100%), which cannot be turned back into an interval in general: every other factor is
+    # reported and the cover is left open, instead of inventing bounds.
+    _KNOWN_FACTORS = {
+        "0.55": (30, 80), "055": (30, 80), "55": (30, 80),
+        "0.75": (75, 100), "075": (75, 100), "75": (75, 100), "075_plus": (75, 100),
+        "0.875": (75, 100), "87.5": (75, 100), "88": (75, 100),
+    }
 
+    def factor_status(self, factor_val: Any) -> Tuple[str, Optional[Tuple[int, int]]]:
+        """("none" | "neutral" | "known" | "unknown", interval). A factor of 1 is the library's default, not a cover."""
+        if factor_val is None or str(factor_val).strip() == "":
+            return "none", None
         f_str = str(factor_val).strip()
-        if f_str in ["0.55", "055", "55"]:
-            return 30, 80
-        elif f_str in ["0.75", "075", "75", "075_plus"]:
-            return 75, 100
-        elif f_str in ["0.875", "87.5", "88"]:
-            return 75, 100
-
+        if f_str in self._KNOWN_FACTORS:
+            return "known", self._KNOWN_FACTORS[f_str]
         try:
-            val = float(f_str)
-            if val < 1.0 and val > 0:
-                val = val * 100
-            int_val = int(round(val))
-            return max(0, int_val - 15), min(100, int_val + 15)
+            if float(f_str) == 1.0:
+                return "neutral", None
         except (ValueError, TypeError):
-            return None, None
+            pass
+        return "unknown", None
+
+    def factor_to_coverage(self, factor_val: Any) -> Tuple[Optional[int], Optional[int]]:
+        """Maps an EAGLE factor to min/max cover. (None, None) when it states no known interval."""
+        _, interval = self.factor_status(factor_val)
+        return interval if interval else (None, None)
 
     def coverage_to_factor(self, c_min: Optional[int], c_max: Optional[int]) -> Optional[str]:
-        """Maps Min/Max cover thresholds back to EAGLE Factor."""
+        """Maps a cover range to its EAGLE factor: the middle of the interval as a fraction (30-80% -> 0.55)."""
         if c_min is None and c_max is None:
             return None
-        if c_min == 30 and c_max == 80:
-            return "055"
-        if c_min == 75 and c_max == 100:
-            return "075"
-        if c_min == 0 and c_max == 100:
+        low = 0 if c_min is None else c_min
+        high = 100 if c_max is None else c_max
+        if low == 0 and high in (0, 100):  # unrestricted, or precluded: no factor
             return None
-
-        if c_min is not None and c_max is not None:
-            avg = int((c_min + c_max) / 2)
-            return f"{avg:02d}"
-        if c_min is not None:
-            return f"{c_min:02d}"
-        return None
+        return f"{(low + high) / 200:.3f}".rstrip("0").rstrip(".")
 
 # Global instance for shared use
 sssom_resolver = SSSOMResolver()

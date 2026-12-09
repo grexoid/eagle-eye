@@ -4,24 +4,18 @@ Run with:  uv run streamlit run app.py
 """
 
 import html
+import re
 
 import streamlit as st
 
-from eagle_eye.analysis import analyze
-from eagle_eye import isoexport
-from eagle_eye.overrides import Override, clear_bcv, put, reanchor, remove, reset
-from eagle_eye.readers import SUPPORTED_TYPES, read_upload
-from eagle_eye.resolver import Resolver
-from eagle_eye.samples import SAMPLES
-from eagle_eye.ui import annotator
-from eagle_eye.vocabulary import load_vocabulary
+from eagle_eye.auth import check_password  # light: the heavy imports follow once the page is on screen
 
 st.set_page_config(page_title="EAGLE Eye", page_icon="🦅", layout="wide", initial_sidebar_state="collapsed")
 
 st.markdown(
     """<style>
     header[data-testid="stHeader"], [data-testid="stToolbar"], [data-testid="stDecoration"] { display: none; }
-    [data-testid="stMainBlockContainer"], .block-container { padding-top: 1.2rem; padding-bottom: 1rem; }
+    [data-testid="stMainBlockContainer"], .block-container { padding-top: 0rem; padding-bottom: 1rem; }
     :root { --ee-lcc: #23904f; --ee-lua: #7b3fc4; --ee-lch: #a98200; }
     @media (prefers-color-scheme: dark) { :root { --ee-lcc: #5fd08a; --ee-lua: #b68cf2; --ee-lch: #f0c63c; } }
     .ee-legend { display: flex; flex-wrap: wrap; gap: 4px 22px; margin: -.4rem 0 .8rem; font-size: 1rem; }
@@ -29,23 +23,39 @@ st.markdown(
     .ee-muted { color: var(--text-color); opacity: .65; }
     .ee-chip { border: 1px solid rgba(128,128,128,.4); border-radius: 999px; padding: 1px 10px; margin-left: 4px;
                background: rgba(128,128,128,.12); cursor: help; white-space: nowrap; }
+    /* the upload box is as high as the Example menu next to it; its hints are in the tooltip */
+    [data-testid="stFileUploaderDropzoneInstructions"] { display: none; }
+    [data-testid="stFileUploaderDropzone"] { padding: 0; min-height: 2.5rem; height: 2.5rem; align-items: center; box-sizing: border-box; }
+    [data-testid="stFileUploaderDropzone"] button { min-height: 2.5rem; margin: 0; }
     </style>""",
     unsafe_allow_html=True,
 )
 
-ANNOTATED, EDIT = "🖍️ Annotated", "✏️ Edit"
-FIRST_SAMPLE = next(iter(SAMPLES))
 
-state = st.session_state
-state.setdefault("doc", SAMPLES[FIRST_SAMPLE])
-state.setdefault("doc_name", "natural-grassland")
-state.setdefault("mode", ANNOTATED)
-state.setdefault("selection", None)  # {entries: [keys], mention: id | None}
-state.setdefault("pending", None)  # {start, end}: text marked by the user, waiting for a class
-state.setdefault("overrides", [])
-state.setdefault("pick_round", 0)  # new key for the class picker after each use, which clears it
-state.setdefault("reselect", None)  # (start, end) of the highlight to select after the next analysis
-state.setdefault("notice", None)
+if not check_password():  # APP_PASSWORD switches it on; without it the app is open
+    st.stop()
+
+# The title comes first, so a visitor sees the page at once while the rest loads below.
+st.title("🦅 EAGLE Eye", anchor=False)
+st.markdown(
+    '<div class="ee-legend">'
+    '<span><i style="background:var(--ee-lcc)"></i>Land Cover (LCC)</span>'
+    '<span><i style="background:var(--ee-lua)"></i>Land Use (LUA)</span>'
+    '<span><i style="background:var(--ee-lch)"></i>Land Characteristics (LCH)</span>'
+    "</div>",
+    unsafe_allow_html=True,
+)
+
+with st.spinner("Starting EAGLE Eye… the first visit after a restart takes a moment."):
+    # importing the analysis code (stemmer, language tools, the XML converter) takes a few seconds on a small server
+    from eagle_eye.analysis import analyze
+    from eagle_eye import isoexport
+    from eagle_eye.overrides import Override, clear_bcv, put, reanchor, remove, reset
+    from eagle_eye.readers import SUPPORTED_TYPES, read_upload
+    from eagle_eye.resolver import Resolver
+    from eagle_eye.examples import examples_dir, load_examples
+    from eagle_eye.ui import annotator
+    from eagle_eye.vocabulary import load_vocabulary
 
 
 @st.cache_resource
@@ -55,6 +65,25 @@ def warm_up_export() -> bool:
 
 
 warm_up_export()
+
+ANNOTATED, EDIT = "🖍️ Annotated", "✏️ Edit"
+
+state = st.session_state
+def slug(label: str) -> str:
+    return re.sub(r"[^\w.]+", "-", label.strip().lower()).strip("-")
+
+
+EXAMPLES = load_examples()  # config/examples: read on every run, so new files show up at once
+state.setdefault("doc", "")  # the page starts empty: load an example, upload a file or paste a text
+state.setdefault("doc_name", "class-description")
+state.setdefault("mode", ANNOTATED)
+state.setdefault("selection", None)  # {entries: [keys], mention: id | None}
+state.setdefault("pending", None)  # {start, end}: text marked by the user, waiting for a class
+state.setdefault("overrides", [])
+state.setdefault("pick_round", 0)  # new key for the class picker after each use, which clears it
+state.setdefault("reselect", None)  # (start, end) of the highlight to select after the next analysis
+state.setdefault("notice", None)
+
 
 BCV_OPTIONS = ["automatic", "X", "1", "2", "3", "4", "5"]
 BCV_NAMES = {
@@ -94,9 +123,11 @@ def commit_editor():
 
 
 def load_sample():
-    if state.sample is None:
+    label, state.sample = state.sample, None  # back to the prompt, so the same example can be loaded again
+    text = load_examples().get(label) if label else None
+    if text is None:
         return
-    set_document(SAMPLES[state.sample], state.sample.lower().replace(" ", "-"), keep_overrides=False)
+    set_document(text, slug(label), keep_overrides=False)
     state.mode = ANNOTATED
 
 
@@ -158,9 +189,34 @@ def reset_current():
 
 # ---------------------------------------------------------------- analysis
 
-vocab = load_vocabulary()
-analysis = analyze(state.doc, vocab, state.overrides)
-payload = analysis.to_payload()
+@st.cache_resource(show_spinner="Loading the EAGLE vocabulary and language models… the first visit after a restart takes a moment.")
+def load_models():
+    """Everything the first analysis needs: vocabulary, definition index, stemmer, regexes, picker list.
+
+    The spinner shows only while this runs, i.e. once per server start."""
+    vocab = load_vocabulary()
+    analyze("Natural grassland with scattered trees, not irrigated.", vocab)  # builds the lazy parts
+    picker_options()
+    return vocab
+
+
+vocab = load_models()
+
+PANE_HEIGHT = 700  # px: the text, the class pane and the details table share it
+
+# The three columns and their headers come first, so the page has its shape while the analysis runs;
+# the slots show a spinner in the classes and details panes until their content is built.
+left, middle, right = st.columns([1.1, 1.15, 1.25], gap="medium")
+left.subheader("Description", anchor=False)
+middle.subheader("EAGLE classes", anchor=False)
+classes_slot = middle.empty()
+right.subheader("Highlight details", anchor=False)
+details_slot = right.empty()
+
+with classes_slot, st.spinner("Annotating and building the EAGLE classes…"):
+    with details_slot, st.spinner("Building the highlight details…"):
+        analysis = analyze(state.doc, vocab, state.overrides)
+        payload = analysis.to_payload()
 
 if state.pending and state.pending["end"] > len(state.doc):
     state.pending = None
@@ -261,42 +317,56 @@ def export_panel(analysis):
     plan = isoexport.plan_export(analysis, vocab)
     name = st.text_input("Class name", state.doc_name, key=f"export_name_{state.doc_name}")
     code = st.text_input("Class code", "", placeholder="e.g. CLC321 (default: derived from the name)", key=f"export_code_{state.doc_name}")
-    st.caption(f"{len(plan.written)} of {len(plan.written) + len(plan.not_written)} bar coded elements go into the XML.")
+    if not plan.written:
+        st.caption("Nothing to export yet: no bar coded elements.")
+        return
+    st.caption(f"{len(plan.written)} bar coded elements are sent to the eagle-iso-mapper.")
     for note in plan.notes:
         st.caption(f"⚠️ {note}")
-    if plan.not_written:
-        with st.expander(f"Not in the XML ({len(plan.not_written)})"):
-            st.caption("The eagle-iso-mapper writes land cover components and irrigation / rice / hops characteristics.")
-            for line in plan.not_written:
-                st.caption(f"· {line}")
+    # While the mapper is still being imported (slow on a small server) this part checks every
+    # 2 seconds and swaps the notice for the download button as soon as the mapper is ready.
+    st.fragment(run_every=None if isoexport.ready() else 2)(download_button)(analysis, code, name)
+
+
+def download_button(analysis, code: str, name: str):
+    if not isoexport.ready():
+        st.info("⏳ The XML converter is still loading (this takes a while on the server). The download button appears here when it is ready.")
+        return
     st.download_button(
         "⬇ Download LChS XML",
         data=lambda: isoexport.to_lchs_xml(analysis, vocab, code, name).xml,
-        file_name=f"{state.doc_name}.lchs.xml",
+        file_name=f"{state.doc_name}.lchs",  # the FAO LChS tool picks its importer by the extension: .lchs is its native format
         mime="application/xml",
         width="stretch",
-        help="ISO 19144-2 LChS XML for the FAO LChS tool. The first export after starting the app can take a while.",
+        help="ISO 19144-2 LChS XML for the FAO LChS tool.",
     )
 
 
 # ---------------------------------------------------------------- page
 
-st.title("🦅 EAGLE Eye", anchor=False)
-st.markdown(
-    '<div class="ee-legend">'
-    '<span><i style="background:var(--ee-lcc)"></i>Land Cover (LCC)</span>'
-    '<span><i style="background:var(--ee-lua)"></i>Land Use (LUA)</span>'
-    '<span><i style="background:var(--ee-lch)"></i>Land Characteristics (LCH)</span>'
-    "</div>",
-    unsafe_allow_html=True,
-)
-
-PANE_HEIGHT = 700  # px: the text, the class pane and the details table share it
-
-left, middle, right = st.columns([1.1, 1.15, 1.25], gap="medium")
-
 with left:
-    st.subheader("Description", anchor=False)
+    upload_col, sample_col = st.columns([3, 2], vertical_alignment="bottom")
+    upload_col.file_uploader(
+        "Upload Markdown or Text",
+        type=SUPPORTED_TYPES,
+        key="upload",
+        on_change=load_upload,
+        help=f"Upload a text file ({', '.join('.' + t for t in SUPPORTED_TYPES)}, up to 200 MB). Its text replaces the description.",
+    )
+    sample_col.selectbox(
+        "Example",
+        list(EXAMPLES),
+        index=None,
+        placeholder="Load an example…" if EXAMPLES else "No examples found",
+        disabled=not EXAMPLES,
+        help=f"Replaces the description with a text file from {examples_dir()} (.txt or .md).",
+        key="sample",
+        on_change=load_sample,
+    )
+    if state.get("upload_error"):
+        st.error(state.upload_error)
+    if state.notice:
+        st.warning(state.notice)
     st.segmented_control("View", [ANNOTATED, EDIT], key="mode", label_visibility="collapsed")
 
     if state.mode == EDIT:
@@ -315,33 +385,16 @@ with left:
 
     words = len(state.doc.split())
     manual_count = sum(1 for m in analysis.mentions for i in m.items if i.origin != "automatic")
-    st.caption(
-        f"{words} words · {len(analysis.mentions)} highlights" + (f" · {manual_count} changed by hand" if manual_count else "")
-        + " · click a highlight to change its class, select text to add one"
-    )
+    if words:
+        st.caption(
+            f"{words} words · {len(analysis.mentions)} highlights" + (f" · {manual_count} changed by hand" if manual_count else "")
+            + " · click a highlight to change its class, select text to add one"
+        )
+    else:
+        st.caption("Load an example or upload a file above, or switch to Edit and paste a description.")
 
-    upload_col, sample_col = st.columns([3, 2], vertical_alignment="bottom")
-    upload_col.file_uploader(
-        f"Upload a text file ({', '.join('.' + t for t in SUPPORTED_TYPES)})",
-        type=SUPPORTED_TYPES,
-        key="upload",
-        on_change=load_upload,
-    )
-    sample_col.selectbox(
-        "Example",
-        list(SAMPLES),
-        index=None,
-        placeholder="Load an example…",
-        key="sample",
-        on_change=load_sample,
-    )
-    if state.get("upload_error"):
-        st.error(state.upload_error)
-    if state.notice:
-        st.warning(state.notice)
 
 with middle:
-    st.subheader("EAGLE classes", anchor=False)
     context_col, export_col = st.columns([3, 2], vertical_alignment="center")
     summary = payload["summary"]
     if summary["domains"]:
@@ -358,15 +411,16 @@ with middle:
     class_event = annotator(payload, "classes", selected, key="class-pane")
 
 with right:
-    st.subheader("Highlight details", anchor=False)
     st.dataframe(
         [
             {
                 "text": m.text,
                 "EAGLE class": f"{item.code} {vocab.get(item.code).label}" if item.code else "–",
                 "BCV": item.bcv or "–",
+                "CLCplus practice": item.other_bcv or "–",
                 "confidence": item.confidence,
                 "type": m.block,
+                "section": (m.section_title + (" (not counted)" if m.muted else "")) if m.section else "–",
                 "excluded": item.negated,
                 "why": "; ".join(item.reasons),
                 "BCV why": "; ".join(item.bcv_reasons),

@@ -18,6 +18,7 @@ from src.python.generated.eagle_iso_models import (
     FunctionalRelationshipEnum,
     TemporalRelationshipEnum
 )
+from src.mapping import concepts, extensions
 from src.mapping.sssom_engine import sssom_resolver
 
 
@@ -120,6 +121,9 @@ class LchsXmlParser:
 
                 stratum_to_props[st_key].append({
                     "block_ref": block_ref,
+                    "eagle_code": (prop.findtext("EagleCode") or "").strip() or None,  # extension: the exact EAGLE concept
+                    "eagle_label": (prop.findtext("EagleLabel") or "").strip() or None,
+                    "eagle_bcv": (prop.findtext("EagleBcv") or "").strip() or None,
                     "presence_str": presence_str,
                     "c_min": c_min,
                     "c_max": c_max
@@ -132,12 +136,28 @@ class LchsXmlParser:
                 st_key = stratum_id.strip()
                 if st_key not in stratum_to_chars:
                     stratum_to_chars[st_key] = []
+                irrigated = (char.findtext("irrigated") or "").strip().lower()
                 stratum_to_chars[st_key].append({
                     "ref": char.findtext("CharacteristicReference"),
                     "label": char.findtext("CharacteristicLabel"),
                     "irrigation_type": char.findtext("irrigationType"),
-                    "species_name": char.findtext("speciesName")
+                    "species_name": char.findtext("speciesName"),
+                    # extension elements (see eagle_iso_extensions.yaml)
+                    "codes": [e.text.strip() for e in char.findall("CharacteristicCode") if e.text and e.text.strip()],
+                    "uri": char.findtext("CharacteristicURI"),
+                    "presence": char.findtext("elementPresenceType"),
+                    "eagle_bcv": char.findtext("EagleBcv"),
+                    "irrigated": {"true": True, "false": False}.get(irrigated),
+                    "irrigation_types": [e.text for e in char.findall("irrigationType") if e.text],
+                    "water_sources": [e.text for e in char.findall("waterSource") if e.text],
                 })
+
+        # 5b. Land use (LU_LandUse, extension), per class
+        class_to_uses: Dict[str, List[LandUseAttribute]] = {}
+        for use in self.root.findall(".//LU_LandUse"):
+            c_key = (use.findtext("class_id") or "").strip()
+            if c_key:
+                class_to_uses.setdefault(c_key, []).append(self._land_use(use))
 
         # 6. Map to LandUnit Pydantic objects using SSSOM
         land_units: List[LandUnit] = []
@@ -167,13 +187,17 @@ class LchsXmlParser:
                     if not block_ref or not presence_str:
                         continue
 
-                    # SSSOM Reverse lookup
-                    sssom_match = sssom_resolver.resolve_iso_to_eagle(block_ref)
-                    eagle_code = sssom_match["subject_id"] if sssom_match else None
-                    eagle_label = sssom_match["subject_label"] if sssom_match else block_ref.replace("LC_", "")
+                    # The exact EAGLE concept when the file names it (extension), else the SSSOM reverse lookup
+                    if prop.get("eagle_code"):
+                        eagle_code = f"eagle:{prop['eagle_code']}"
+                        eagle_label = prop.get("eagle_label") or prop["eagle_code"]
+                    else:
+                        sssom_match = sssom_resolver.resolve_iso_to_eagle(block_ref)
+                        eagle_code = sssom_match["subject_id"] if sssom_match else None
+                        eagle_label = sssom_match["subject_label"] if sssom_match else block_ref.replace("LC_", "")
 
                     # Map presence type & barcode enum
-                    bcv_enum = sssom_resolver.map_presence_to_bcv(presence_str)
+                    bcv_enum = self._exact_bcv(prop.get("eagle_bcv")) or sssom_resolver.map_presence_to_bcv(presence_str)
                     iso_presence = sssom_resolver.map_bcv_to_presence(bcv_enum.value.replace("BCV_", ""))
 
                     # Deduplicate components
@@ -186,7 +210,7 @@ class LchsXmlParser:
                     is_water = any(term in eagle_label.lower() for term in ["water", "snow", "ice"])
 
                     comp_args = dict(
-                        uri=f"https://dd.eionet.europa.eu/vocabulary/landcover/eagle/{eagle_code.replace('eagle:', '')}" if eagle_code else None,
+                        code=eagle_code.replace("eagle:", "") if eagle_code else None,  # the Eionet URI is not derivable from the code
                         label=eagle_label,
                         bcv_operator=bcv_enum,
                         iso_presence_type=iso_presence,
@@ -206,30 +230,71 @@ class LchsXmlParser:
 
                 # Process Characteristics for this stratum
                 for char in stratum_to_chars.get(st_id, []):
-                    irr = char.get("irrigation_type")
-                    sp = char.get("species_name")
-                    if irr:
-                        characteristics.append(LandCharacteristic(
-                            label=f"Irrigation ({irr})",
-                            characteristic_type="Irrigation"
-                        ))
-                    if sp:
-                        characteristics.append(LandCharacteristic(
-                            label=f"Species: {sp}",
-                            characteristic_type="FloristicAspect"
-                        ))
+                    for characteristic in self._characteristics(char):
+                        if characteristic.code is None or characteristic.code not in {c.code for c in characteristics}:
+                            characteristics.append(characteristic)
 
             unit = LandUnit(
                 id=class_dict["id"],
                 name=class_dict["name"],
                 geometry_type="Polygon",
                 land_cover_components=components,
-                land_use_attributes=[],
+                land_use_attributes=class_to_uses.get(c_id, []),
                 land_characteristics=characteristics
             )
             land_units.append(unit)
 
         return land_units
+
+    @staticmethod
+    def _exact_bcv(text: Optional[str]):
+        """The bar code value an extension file states (EagleBcv), which ISO presence types cannot carry (2 vs 5, 4)."""
+        key = f"BCV_{(text or '').strip().upper()}"
+        return BarCodeValueEnum[key] if key in BarCodeValueEnum.__members__ else None
+
+    @staticmethod
+    def _presence_fields(presence: Optional[str], eagle_bcv: Optional[str] = None) -> Dict[str, Any]:
+        """BCV and ISO presence of an element that states its presence type; nothing for plain LChS ones."""
+        if not presence or not presence.strip():
+            return {}
+        bcv = LchsXmlParser._exact_bcv(eagle_bcv) or sssom_resolver.map_presence_to_bcv(presence.strip())
+        return {"bcv_operator": bcv, "iso_presence_type": sssom_resolver.map_bcv_to_presence(bcv.value.replace("BCV_", ""))}
+
+    def _land_use(self, use: ET.Element) -> LandUseAttribute:
+        def enum_value(enum, text):
+            return enum(text.strip()) if text and text.strip() in enum.__members__ else None
+
+        return LandUseAttribute(
+            uri=use.findtext("LandUseURI"),
+            label=use.findtext("LandUseLabel"),
+            code=use.findtext("LandUseCode"),
+            hilucs_code=use.findtext("hilucsCode"),
+            functional_relationship=enum_value(FunctionalRelationshipEnum, use.findtext("functionalRelationship")),
+            temporal_relationship=enum_value(TemporalRelationshipEnum, use.findtext("temporalRelationship")),
+            **self._presence_fields(use.findtext("elementPresenceType"), use.findtext("EagleBcv")),
+        )
+
+    def _characteristics(self, char: Dict[str, Any]) -> List[LandCharacteristic]:
+        """The EAGLE land characteristics one LC_Characteristics element stands for."""
+        presence = self._presence_fields(char.get("presence"), char.get("eagle_bcv"))
+        precluded = (char.get("presence") or "").strip() == "Precluded"
+        result: List[LandCharacteristic] = []
+        is_irrigation = char.get("ref") == extensions.IRRIGATION_CLASS or bool(char.get("irrigation_types")) or char.get("irrigated") is not None or bool(char.get("water_sources"))
+        species = char.get("species_name")
+
+        if is_irrigation:
+            codes = char["codes"] or extensions.irrigation_codes(char.get("irrigated"), char.get("irrigation_types") or [], char.get("water_sources") or [], precluded)
+            for code in codes:
+                result.append(LandCharacteristic(code=code, label=extensions.irrigation_label(code) or code, characteristic_type="Irrigation", **presence))
+            if not codes and char.get("irrigation_type"):  # a value EAGLE has no concept for
+                result.append(LandCharacteristic(label=f"Irrigation ({char['irrigation_type']})", characteristic_type="Irrigation", **presence))
+        elif species:
+            code = extensions.species_code(species)
+            result.append(LandCharacteristic(code=code, label=f"Species: {species}", characteristic_type="FloristicAspect", **presence))
+        else:
+            for code in char["codes"]:
+                result.append(LandCharacteristic(code=code, uri=char.get("uri"), label=char.get("label") or code, characteristic_type="Context", **presence))
+        return result
 
     def _extract_hierarchical(self, use_fuzzy: bool) -> List[LandUnit]:
         land_units: List[LandUnit] = []
@@ -262,7 +327,7 @@ class LchsXmlParser:
                 iso_presence = sssom_resolver.map_bcv_to_presence(bcv_enum.value.replace("BCV_", ""))
 
                 comp = LandCoverComponent(
-                    uri=f"https://dd.eionet.europa.eu/vocabulary/landcover/eagle/{eagle_code.replace('eagle:', '')}" if eagle_code else None,
+                    code=eagle_code.replace("eagle:", "") if eagle_code else None,
                     label=eagle_label,
                     bcv_operator=bcv_enum,
                     iso_presence_type=iso_presence,
@@ -291,41 +356,22 @@ class EagleExcelExporter:
     Generates standard header, concept rows across LCC, LUA, and LCH, and fills Barcode/Factor values.
     """
 
-    # Baseline EAGLE taxonomy concepts for standard matrix export
-    DEFAULT_TAXONOMY = [
-        # LCC Section
-        ("https://dd.eionet.europa.eu/vocabulary/landcover/eagle/LCC-land-cover-components", "LCC", "Land Cover Components", 0, True),
-        ("https://dd.eionet.europa.eu/vocabulary/landcover/eagle/LCC-sealed-artificial-surfaces-and-constructions", "LCC-1_1_1", "Sealed Artificial Surfaces and Constructions", 3, False),
-        ("https://dd.eionet.europa.eu/vocabulary/landcover/eagle/LCC-specific-buildings", "LCC-1_1_1_1_2", "Specific Buildings", 5, False),
-        ("https://dd.eionet.europa.eu/vocabulary/landcover/eagle/LCC-natural-material-surfaces", "LCC-1_2", "Natural Material Surfaces", 2, False),
-        ("https://dd.eionet.europa.eu/vocabulary/landcover/eagle/LCC-bare-soils", "LCC-1_2_2_2", "Bare Soils", 4, False),
-        ("https://dd.eionet.europa.eu/vocabulary/landcover/eagle/LCC-biotic-vegetation", "LCC-2", "Biotic, Vegetation", 1, False),
-        ("https://dd.eionet.europa.eu/vocabulary/landcover/eagle/LCC-trees", "LCC-2_1_1", "Trees", 3, False),
-        ("https://dd.eionet.europa.eu/vocabulary/landcover/eagle/LCC-bushes-shrubs", "LCC-2_1_2", "Bushes, Shrubs", 3, False),
-        ("https://dd.eionet.europa.eu/vocabulary/landcover/eagle/LCC-herbaceous-vegetation", "LCC-2_2", "Herbaceous Vegetation", 2, False),
-        ("https://dd.eionet.europa.eu/vocabulary/landcover/eagle/LCC-graminoids", "LCC-2_2_1", "Graminoids, Grass-Like", 3, False),
-        ("https://dd.eionet.europa.eu/vocabulary/landcover/eagle/LCC-non-graminoids-forbs-ferns", "LCC-2_2_2", "Non-Graminoids, Forbs, Ferns", 3, False),
-        ("https://dd.eionet.europa.eu/vocabulary/landcover/eagle/LCC-lichens-mosses-algae", "LCC-2_4", "Lichens, Mosses, Algae", 3, False),
-        # LUA Section
-        ("https://dd.eionet.europa.eu/vocabulary/landcover/eagle/LUA-land-use-attributes", "LUA", "Land Use Attributes", 0, True),
-        ("https://dd.eionet.europa.eu/vocabulary/landcover/eagle/LUA-commercial-crop-production", "LUA-1_1_1", "Commercial Crop Production", 3, False),
-        ("https://dd.eionet.europa.eu/vocabulary/landcover/eagle/LUA-permanent-residential", "LUA-5_1", "Permanent Residential", 2, False),
-        ("https://dd.eionet.europa.eu/vocabulary/landcover/eagle/LUA-residential-use-with-other-compatible-uses", "LUA-5_2", "Residential Use With Other Compatible Uses", 2, False),
-        # LCH Section
-        ("https://dd.eionet.europa.eu/vocabulary/landcover/eagle/LCH-land-characteristics", "LCH", "Land Characteristics", 0, True),
-        ("https://dd.eionet.europa.eu/vocabulary/landcover/eagle/LCH-irrigation", "LCH-5_1_4_5", "Irrigation", 4, True),
-        ("https://dd.eionet.europa.eu/vocabulary/landcover/eagle/LCH-sprinkler-irrigation", "LCH-5_1_4_5_4", "Sprinkler Irrigation", 5, False),
-        ("https://dd.eionet.europa.eu/vocabulary/landcover/eagle/LCH-rice", "LCH-5_1_6_1_1_7", "Rice", 6, False),
-        ("https://dd.eionet.europa.eu/vocabulary/landcover/eagle/LCH-hops", "LCH-5_1_6_1_10_2", "Hops", 6, False),
-        ("https://dd.eionet.europa.eu/vocabulary/landcover/eagle/LCH-urban-context", "LCH-7_3_5", "Urban Context", 3, False),
-        ("https://dd.eionet.europa.eu/vocabulary/landcover/eagle/LCH-rural-context", "LCH-7_3_6", "Rural Context", 3, False)
-    ]
-
     def __init__(self, log_callback=print):
         self.log = log_callback
         self.workbook = openpyxl.Workbook()
         self.sheet = self.workbook.active
         self.sheet.title = "EAGLE Barcoding Matrix"
+
+    @staticmethod
+    def _matrix_code(comp) -> str:
+        """The matrix row code of a land cover component: its EAGLE code, else the code of the crosswalk row
+        for its label, else a row of its own (LCC-Custom-<label>); unmatched blocks used to share one row."""
+        if comp.code:
+            return comp.code
+        sssom_match = sssom_resolver.resolve_eagle_to_iso(comp.uri, comp.label)
+        if sssom_match:
+            return sssom_match["subject_id"].replace("eagle:", "")
+        return "LCC-Custom-" + re.sub(r"[^A-Za-z0-9]+", "", comp.label or "Unnamed")
 
     def generate(self, land_units: List[LandUnit]) -> bytes:
         self.log(f"Generating EAGLE Barcode Excel for {len(land_units)} Land Units...")
@@ -367,17 +413,35 @@ class EagleExcelExporter:
             cell.font = title_font
             cell.fill = title_fill
 
-        # Build dynamic taxonomy rows: baseline + any extra components found in LandUnits
-        taxonomy = list(self.DEFAULT_TAXONOMY)
-        existing_codes = set(item[1] for item in taxonomy)
+        # The rows: the three segment headings and every concept the land units use, in the order of the EAGLE matrix
+        # (section, then the numeric segments of the code: a parent comes right before its children). URI, official
+        # label and level come from the EAGLE vocabulary (concepts.py) for every row, not just for a few.
+        wanted: Dict[str, Tuple[Optional[str], Optional[str]]] = {}
+
+        def want(code, uri, label):
+            wanted.setdefault(code, (uri, label))
 
         for unit in land_units:
             for comp in (unit.land_cover_components or []):
-                sssom_match = sssom_resolver.resolve_eagle_to_iso(comp.uri, comp.label)
-                code = sssom_match["subject_id"].replace("eagle:", "") if sssom_match else "LCC-Custom"
-                if code not in existing_codes:
-                    taxonomy.append((comp.uri or "", code, comp.label or code, 3, False))
-                    existing_codes.add(code)
+                want(self._matrix_code(comp), comp.uri, comp.label)
+            for item in list(unit.land_use_attributes or []) + list(unit.land_characteristics or []):
+                if item.code:
+                    want(item.code, item.uri, item.label)
+
+        taxonomy = []
+        for code in sorted(set(wanted) | set(concepts.SECTIONS), key=concepts.order_key):
+            concept = concepts.lookup(code) or {}
+            uri, label = wanted.get(code, (None, None))
+            taxonomy.append((
+                uri or concept.get("uri") or "",
+                code,
+                concept.get("label") or label or code,
+                concept.get("level", concepts.level_of(code)),
+                code in concepts.SECTIONS,
+            ))
+        missing = [code for code in wanted if not concepts.lookup(code)]
+        if missing:
+            self.log(f"{len(missing)} rows are not EAGLE codes (no URI, level from the code): {', '.join(missing[:5])}{' ...' if len(missing) > 5 else ''}")
 
         # Write taxonomy rows and values
         current_row = 6
@@ -403,9 +467,7 @@ class EagleExcelExporter:
                 # Check if unit has a matching component
                 matched_comp = None
                 for comp in (unit.land_cover_components or []):
-                    sssom_match = sssom_resolver.resolve_eagle_to_iso(comp.uri, comp.label)
-                    comp_code = sssom_match["subject_id"].replace("eagle:", "") if sssom_match else None
-                    if comp_code == code or (comp.label and comp.label.lower() in label.lower()):
+                    if self._matrix_code(comp) == code:
                         matched_comp = comp
                         break
 
@@ -420,15 +482,21 @@ class EagleExcelExporter:
                     # Factor
                     factor = sssom_resolver.coverage_to_factor(matched_comp.min_cover, matched_comp.max_cover)
                     if factor:
-                        self.sheet.cell(row=current_row, column=col_factor, value=factor)
+                        self.sheet.cell(row=current_row, column=col_factor, value=float(factor))
 
-                # Check LandCharacteristics
-                for char in (unit.land_characteristics or []):
-                    char_lbl = (char.label or "").lower()
-                    if ("irrigation" in char_lbl and "irrigation" in label.lower()) or \
-                       ("rice" in char_lbl and "rice" in label.lower()) or \
-                       ("hops" in char_lbl and "hops" in label.lower()):
-                        self.sheet.cell(row=current_row, column=col_barcode, value="X" if any(s in char_lbl for s in ["rice", "hops"]) else 2)
+                # Land use and characteristics are matched by EAGLE code
+                for item in list(unit.land_use_attributes or []) + list(unit.land_characteristics or []):
+                    if not item.code or item.code != code:
+                        continue
+                    bcv = item.bcv_operator
+                    if bcv is not None:
+                        value = getattr(bcv, "value", str(bcv)).replace("BCV_", "")
+                    else:  # plain LChS XML does not state a presence: irrigation selective, species excluded
+                        value = "X" if extensions.species(code) else "2"
+                    try:
+                        self.sheet.cell(row=current_row, column=col_barcode, value=int(value))
+                    except ValueError:
+                        self.sheet.cell(row=current_row, column=col_barcode, value=value)
 
             current_row += 1
 

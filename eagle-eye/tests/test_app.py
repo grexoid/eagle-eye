@@ -6,13 +6,23 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 from eagle_eye.analysis import analyze
+from tests.texts import NATURAL_GRASSLAND
 
 APP = str(Path(__file__).resolve().parent.parent / "app.py")
+FIXTURES = Path(__file__).resolve().parent / "fixtures"
+
+
+@pytest.fixture(autouse=True)
+def fixture_examples(monkeypatch):
+    """The page reads its examples from a folder; the tests use their own copies of two of them."""
+    monkeypatch.setenv("EAGLE_EYE_EXAMPLES_DIR", str(FIXTURES))
 
 
 @pytest.fixture
 def app():
+    """The page with the natural grassland text loaded (it starts empty)."""
     at = AppTest.from_file(APP, default_timeout=120)
+    at.session_state["doc"] = NATURAL_GRASSLAND
     at.run()
     assert not at.exception
     return at
@@ -95,6 +105,77 @@ def test_bar_code_value_can_be_set_and_cleared_by_hand(app):
     assert app.session_state["overrides"] == []
 
 
-def test_export_panel_lists_what_the_xml_cannot_carry(app):
+def test_export_panel_says_how_many_elements_are_sent(app):
     captions = " ".join(c.value for c in app.caption)
-    assert "bar coded elements go into the XML" in captions
+    assert "bar coded elements are sent to the eagle-iso-mapper" in captions
+
+
+def example_box(at):
+    return next(s for s in at.selectbox if s.label == "Example")
+
+
+def test_examples_come_from_the_examples_folder(app):
+    box = example_box(app)
+    assert list(box.options) == ["CLC 3.2.1 Natural grassland", "CLC 321 Natural grassland (illustrated guide)"]
+
+
+def test_choosing_an_example_replaces_the_description(app):
+    example_box(app).select("CLC 321 Natural grassland (illustrated guide)").run()
+    assert app.session_state["doc"].startswith("321 Natural grassland")
+    assert app.session_state["doc_name"] == "clc-321-natural-grassland-illustrated-guide"  # names the export file
+    assert app.session_state["overrides"] == []
+    # the menu is back at its prompt: the same example can be chosen again after editing
+    assert example_box(app).value is None
+
+
+def test_a_new_file_in_the_folder_shows_up_and_loads(app, tmp_path, monkeypatch):
+    (tmp_path / "Wetland.md").write_text("Reed beds along a lake.", encoding="utf-8")
+    (tmp_path / "README.md").write_text("not an example", encoding="utf-8")
+    (tmp_path / "_draft.txt").write_text("hidden", encoding="utf-8")
+    (tmp_path / "data.csv").write_text("x", encoding="utf-8")
+    monkeypatch.setenv("EAGLE_EYE_EXAMPLES_DIR", str(tmp_path))
+    app.run()
+    assert list(example_box(app).options) == ["Wetland"]
+    example_box(app).select("Wetland").run()
+    assert app.session_state["doc"] == "Reed beds along a lake."
+
+
+# ---------------------------------------------------------------- password
+
+
+def test_without_a_password_variable_the_app_is_open(app):
+    assert not app.text_input or all(t.label != "Password" for t in app.text_input)
+    assert app.session_state["doc"]
+
+
+def test_password_protects_the_app(monkeypatch):
+    monkeypatch.setenv("APP_PASSWORD", "s3cret")
+    at = AppTest.from_file(APP, default_timeout=120)
+    at.run()
+    assert not at.exception
+    # the login form only: nothing of the analysis is rendered
+    assert [t.label for t in at.text_input] == ["Password"]
+    assert not at.selectbox
+
+    at.text_input[0].set_value("wrong")
+    next(b for b in at.button if b.label == "Enter").click().run()
+    assert at.error and "Wrong password" in at.error[0].value
+    assert not at.selectbox
+    assert at.session_state["password"] == ""  # the entry is not kept
+
+    at.text_input[0].set_value("s3cret")
+    next(b for b in at.button if b.label == "Enter").click().run()
+    assert not at.exception and not any(t.label == "Password" for t in at.text_input)
+    assert at.selectbox  # the app itself
+
+
+def test_the_page_starts_empty_with_the_loaders_above_the_text():
+    at = AppTest.from_file(APP, default_timeout=120)
+    at.run()
+    assert not at.exception
+    assert at.session_state["doc"] == ""
+    assert any("Load an example or upload a file" in c.value for c in at.caption)
+    # nothing to export yet, and no highlight to change
+    assert not [s for s in at.selectbox if s.key and s.key.startswith("pick_")]
+    # the examples are there to choose from
+    assert list(example_box(at).options) == ["CLC 3.2.1 Natural grassland", "CLC 321 Natural grassland (illustrated guide)"]
