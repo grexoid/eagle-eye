@@ -133,6 +133,13 @@ _RULES = (
             _rule("LCH", r"\b(?:wetlands?|marsh(?:es|land)?|bogs?|fens?|swamps?|mires?)\b", "LCH-7_1_4", strength=0.7),
             _rule("LCH", r"\b(?:abandoned|abandonment|disused)\b", "LCH-6_1_4"),
             _rule("LCH", r"\b(?:(?:tree|crown|canopy)\s+cover(?:age)?(?:\s+density)?)\b", "LCH-3_13", score=2.5),
+            # Qualitative quantifiers. EAGLE has no element for degrees such as "dominant" or "sparse":
+            # the closest ones are the percentage occurrence (a share, to be given as a value) and the
+            # scattered pattern ("occurs only sporadically, is not dominating").
+            _rule("LCH", r"\b(?:predominant(?:ly)?|dominant(?:ly)?|dominat(?:ed|ing)(?:\s+by)?|prevail(?:ing|s)|mainly|mostly|principally|chiefly|largely|(?:the\s+)?majority\s+of)\b",
+                  "LCH-9_2_1", strength=0.85, note="dominance: no EAGLE element for the degree; read as a majority share, give the percentage yourself"),
+            _rule("LCH", r"\b(?:spars(?:e|ely)|occasional(?:ly)?|rare(?:ly)?|infrequent(?:ly)?|seldom|few)\b",
+                  "LCH-8_1_4", strength=0.85, note="sparse / occasional: no EAGLE element for the degree; the scattered pattern (occurs only sporadically) is the closest"),
             # Parameters and thresholds: ranges, comparisons and measured quantities.
             _rule("LCH", rf"{_NUM}\s*(?:%|per\s?cent)?\s*(?:-|–|to)\s*{_NUM}\s*(?:%|per\s?cent)", "LCH-9_2_1", score=3.0, note="percentage range"),
             _rule("LCH", rf"(?:(?:{_RANGE_OPEN})\s*)?{_NUM}\s*(?:%|per\s?cent)", "LCH-9_2_1", score=2.5, note="percentage"),
