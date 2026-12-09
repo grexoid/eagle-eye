@@ -34,9 +34,10 @@ def check_password() -> bool:
             time.sleep(1)  # slows down guessing
 
     st.title("🦅 EAGLE Eye", anchor=False)
-    with st.form("login"):
-        st.text_input("Password", type="password", key="password")
-        st.form_submit_button("Enter", on_click=entered)
-    if st.session_state.get(_OK) is False:
-        st.error("Wrong password.")
+    with st.container(width=340):  # a small box, not the whole page width
+        with st.form("login"):
+            st.text_input("Password", type="password", key="password")
+            st.form_submit_button("Enter", on_click=entered)
+        if st.session_state.get(_OK) is False:
+            st.error("Wrong password.")
     return False
