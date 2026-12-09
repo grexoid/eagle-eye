@@ -160,6 +160,33 @@ details" table shows the section of every highlight.
 on the wording and the text as a whole, not on the sentence it stands in, so every form of
 it gets the same class and confidence.
 
+## Classification systems
+
+Below the three panes, "Classification systems" compares the described class with the bar
+coded classes of a classification system. A system is a folder of bar coded class JSON files in
+the format of the `eagle-barcoding-results` library (a sibling folder, or the folder named in
+`EAGLE_BARCODING_RESULTS_DIR`); CLC is the one that ships with it. Every folder with readable
+classes appears as a system.
+
+* **Best matching class:** the classes of the chosen system ranked by how well the EAGLE
+  elements of the description fit their bar codes, with what is shared, what one side lacks
+  and what the class excludes (value X) while the description requires it.
+* **Compare within a system:** pairs of classes whose bar codes overlap (similarity 1.00 =
+  not told apart by their EAGLE elements; for CLC that is, for example, coniferous and mixed
+  forest) and the uniqueness of each class.
+* **Compare two systems:** for each class of one system the closest classes of another.
+  It needs a second system folder.
+
+The measure (`eagle_eye/matching.py`) is a soft F1 over the elements with a positive bar code
+value: a shared element counts fully, a parent, child (0.7 per step) or sibling (0.2) element
+in part, an element the other side excludes counts against it. Values 2 and 4 weigh 0.75
+and 5 weighs 0.5. The ranking is a decision aid, not a decision: `scripts/evaluate_ranking.py`
+checks it against the 44 CLC classes by analysing each description and ranking all classes.
+The right class comes first for 48 % of them, among the first three for 68 %, and among the
+first five for 75 % (mean reciprocal rank 0.61). The descriptions are what the expert
+bar codes were made from, so this is a consistency check, not an independent test, and it
+inherits the recall and precision of the text analysis.
+
 ## Vocabulary
 
 `data/eagle_vocabulary.json` is generated from the EAGLE Barcoding Template 3.2, the
@@ -183,6 +210,9 @@ eagle_eye/analysis.py   text in, annotated analysis (element pane entries) out, 
 eagle_eye/barcode.py    step 3: bar code values from the logic of the text
 eagle_eye/sections.py   CLC guide sections (not applicable for, excludes, generalisation, particularities, lists)
 eagle_eye/overrides.py  manual corrections anchored to spans of the text
+eagle_eye/nomenclature.py classification systems (folders of bar coded classes)
+eagle_eye/matching.py   bar code similarity: ranking, internal and cross-system comparison
+eagle_eye/systems_view.py the "Classification systems" section of the page
 eagle_eye/isoexport.py  ISO 19144-2 LChS XML via the eagle-iso-mapper
 eagle_eye/lexicon.py    curated rules
 eagle_eye/vocabulary.py EAGLE matrix loader

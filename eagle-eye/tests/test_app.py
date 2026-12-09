@@ -188,3 +188,13 @@ def test_rerun_keeps_the_text_and_manual_changes(app):
     next(b for b in app.button if b.label == "↻ Re-run").click().run()
     assert not app.exception
     assert (app.session_state["doc"], list(app.session_state["overrides"])) == before
+
+
+def test_classification_systems_section_ranks_classes(app):
+    from eagle_eye.nomenclature import load_nomenclatures
+
+    if not load_nomenclatures():
+        pytest.skip("the eagle-barcoding-results library is not next to eagle-eye")
+    assert [t.label for t in app.tabs] == ["Best matching class", "Compare within a system", "Compare two systems"]
+    assert any("Best match:" in m.value for m in app.markdown)
+    assert any("Only one classification system" in i.value for i in app.info)

@@ -49,7 +49,7 @@ st.markdown(
 with st.spinner("Starting EAGLE Eye… the first visit after a restart takes a moment."):
     # importing the analysis code (stemmer, language tools, the XML converter) takes a few seconds on a small server
     from eagle_eye.analysis import analyze
-    from eagle_eye import isoexport
+    from eagle_eye import isoexport, systems_view
     from eagle_eye.overrides import Override, clear_bcv, put, reanchor, remove, reset
     from eagle_eye.readers import SUPPORTED_TYPES, read_upload
     from eagle_eye.resolver import Resolver
@@ -457,3 +457,6 @@ for name, event in (("text", text_event), ("classes", class_event)):
         else:
             state.selection, state.pending = event["selection"], None
         st.rerun()
+
+st.divider()
+systems_view.render(analysis, vocab)
