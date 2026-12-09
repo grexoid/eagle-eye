@@ -250,7 +250,7 @@ function confidence(level) {
   return badge;
 }
 
-// Help bubble: the explanation of a class pops up on hover (or keyboard focus).
+// Help bubble: the explanation of an element pops up on hover (or keyboard focus).
 const pop = el("div", "pop");
 document.body.append(pop);
 let popTimer = null;
@@ -261,7 +261,7 @@ function popContent(e) {
   const section = (title) => pop.append(el("h4", "", title));
   pop.append(el("div", "head", e.label));
 
-  section("Why this class");
+  section("Why this element");
   const why = el("ul");
   for (const r of e.reasons) why.append(el("li", "", r));
   pop.append(why);

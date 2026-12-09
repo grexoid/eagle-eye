@@ -56,7 +56,7 @@ To bridge this gap without bloating the system, `eagle_eye/lexicon.py` defines a
 
 Both the standard CLC *Natural Grassland* definition and its extended CLC Illustrated Guide variant are stored as test fixtures in `tests/fixtures/`. An automated test suite of 115 tests continuously validates the prototype against the manual's worked benchmark, section-parsing logic, lexical variants, and end-to-end application workflows.
 
-## Mapping Pipeline: From Prose to EAGLE Classes
+## Mapping Pipeline: From Prose to EAGLE Elements
 
 The text-to-class pipeline is structured as a sequence of modular, transparent stages. Every automated decision retains its underlying rationale so the user interface can explain *why* a specific element or value was proposed.
 
@@ -71,11 +71,11 @@ The text-to-class pipeline is structured as a sequence of modular, transparent s
    * Threshold clauses (*at least two of*) assign `4`.
    * Exclusive clauses (*only A*) assign `5`.
    * Unqualified statements default to `3` (*defining*) and are explicitly flagged as *assumed*, reflecting the manual's requirement that only explicit wording is authoritative.
-5. **Human-in-the-Loop Refinement (`overrides.py`, `analysis.py`):** Domain experts can reassign the EAGLE class of any highlight, annotate unhighlighted text spans, dismiss false positives, and adjust bar code values. Manual edits are anchored to text spans—automatically re-anchoring if the source text is edited—and are layered deterministically on top of the automated output (*automatic analysis followed by expert overrides*).
+5. **Human-in-the-Loop Refinement (`overrides.py`, `analysis.py`):** Domain experts can reassign the EAGLE element of any highlight, annotate unhighlighted text spans, dismiss false positives, and adjust bar code values. Manual edits are anchored to text spans—automatically re-anchoring if the source text is edited—and are layered deterministically on top of the automated output (*automatic analysis followed by expert overrides*).
 
 The pipeline outputs a structured *analysis* object comprising annotated text spans alongside detailed element entries (matrix block, confidence score, explanatory rationale, Eionet definition, and assigned BCV).
 
-## Export Pipeline: From EAGLE Classes to ISO 19144-2 XML
+## Export Pipeline: From EAGLE Elements to ISO 19144-2 XML
 
 An early prototype approach that generated custom XML directly was retired and replaced by a dedicated mapping prototype (`eagle-iso-mapper`) that bridges the EAGLE and ISO 19144-2 worlds using LinkML models and an SSSOM crosswalk. While `eagle-iso-mapper` is not (yet) an official standard tool provided by ISO or FAO, the LChS XML files it produces conform to the ISO 19144-2 LChS schema and import cleanly into the FAO LChS software.
 

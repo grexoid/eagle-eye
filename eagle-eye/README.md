@@ -13,7 +13,7 @@ speak about the three EAGLE building blocks:
 | **LUA** | Land Use Attributes | purple |
 | **LCH** | Land Characteristics (parameters, patterns, management, status) | gold |
 
-Left: the text, with every recognised term highlighted. Right: the class pane with the
+Left: the text, with every recognised term highlighted. Right: the element pane with the
 EAGLE elements found. Click a highlight to light up its class on the right, or click a
 class to light up all its mentions in the text.
 
@@ -50,10 +50,10 @@ read another folder (e.g. a mounted volume on a hosted deployment).
 
 ## Correcting the result and exporting
 
-* **Change a class:** click a highlight; the panel above the class pane lets you pick a
-  different EAGLE class (searchable; ★ marks suggestions, nearest in the EAGLE hierarchy
+* **Change an element:** click a highlight; the panel above the element pane lets you pick a
+  different EAGLE element (searchable; ★ marks suggestions, nearest in the EAGLE hierarchy
   first). *Reset to automatic* undoes it, *Remove highlight* drops a false hit. A highlight
-  that stands for several classes (a negated list) asks which one you are changing.
+  that stands for several elements (a negated list) asks which one you are changing.
 * **Add a highlight:** select some text, then pick a class in the same panel. The
   selection snaps to whole words and replaces any automatic highlights it covers.
 * Manual changes show a double underline and a *manual* tag, and survive edits of the text
@@ -88,7 +88,7 @@ or more EAGLE elements, with a confidence (●●●/●●○/●○○) and th
   names the wording (*arable land* → Commercial Crop Production), and lets the
   *Excludes* notes veto an element (reeds are excluded from "Grasses, Sedges, Rushes, Cereals").
 * **Whole text.** Thematic domains (AGRI, FRST, ...) and the families of the other
-  elements found make some candidates more plausible; the class pane summarises the context.
+  elements found make some candidates more plausible; the element pane summarises the context.
 * **Hierarchy.** Headings cannot describe a land unit, so *mowing* becomes "Mowing Applied,
   Frequency Unspecified"; a more specific child is taken only when the text names what sets
   it apart (*extensive grazing* → "Extensive, Freerange Grazing"). This follows the bar
@@ -99,7 +99,7 @@ or more EAGLE elements, with a confidence (●●●/●●○/●○○) and th
 * **Patterns and parameters** are linked to the land cover they describe (*scattered* →
   Trees); a share applying to trees becomes Crown Cover Density.
 
-The class pane shows each element's confidence, a "why this class" panel (reasons,
+The element pane shows each element's confidence, a "why this element" panel (reasons,
 definition, alternatives) and the context. Wording without a matching element (e.g.
 *moderate human influence*) stays "type only".
 
@@ -172,14 +172,14 @@ app.py                  Streamlit page
 config/examples/        example descriptions (.txt / .md) for the Example menu
 eagle_eye/extractor.py  step 1: matching, overlap resolution, data model
 eagle_eye/resolver.py   step 2: concrete class, confidence, reasons
-eagle_eye/analysis.py   text in, annotated analysis (class pane entries) out, manual overrides applied
+eagle_eye/analysis.py   text in, annotated analysis (element pane entries) out, manual overrides applied
 eagle_eye/barcode.py    step 3: bar code values from the logic of the text
 eagle_eye/sections.py   CLC guide sections (not applicable for, excludes, generalisation, particularities, lists)
 eagle_eye/overrides.py  manual corrections anchored to spans of the text
 eagle_eye/isoexport.py  ISO 19144-2 LChS XML via the eagle-iso-mapper
 eagle_eye/lexicon.py    curated rules
 eagle_eye/vocabulary.py EAGLE matrix loader
-eagle_eye/frontend/     small component: annotated text + class pane, click handling
+eagle_eye/frontend/     small component: annotated text + element pane, click handling
 eagle_eye/readers.py    upload readers (txt, md; Word/PDF plug in here)
 eagle_eye/examples.py   reads config/examples
 ```

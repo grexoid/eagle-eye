@@ -202,18 +202,18 @@ def load_models():
 
 vocab = load_models()
 
-PANE_HEIGHT = 700  # px: the text, the class pane and the details table share it
+PANE_HEIGHT = 700  # px: the text, the element pane and the details table share it
 
 # The three columns and their headers come first, so the page has its shape while the analysis runs;
 # the slots show a spinner in the classes and details panes until their content is built.
 left, middle, right = st.columns([1.1, 1.15, 1.25], gap="medium")
 left.subheader("Description", anchor=False)
-middle.subheader("EAGLE classes", anchor=False)
+middle.subheader("EAGLE elements", anchor=False)
 classes_slot = middle.empty()
 right.subheader("Highlight details", anchor=False)
 details_slot = right.empty()
 
-with classes_slot, st.spinner("Annotating and building the EAGLE classes…"):
+with classes_slot, st.spinner("Annotating and building the EAGLE elements…"):
     with details_slot, st.spinner("Building the highlight details…"):
         analysis = analyze(state.doc, vocab, state.overrides)
         payload = analysis.to_payload()
@@ -237,7 +237,7 @@ if selected and selected.get("mention") is not None and not state.pending:
 
 
 def assign_panel():
-    """Pick an EAGLE class for the marked text, or a different class for the active highlight."""
+    """Pick an EAGLE element for the marked text, or a different element for the active highlight."""
     resolver = Resolver(vocab)
     codes, labels = picker_options()
     if state.pending:
@@ -255,7 +255,7 @@ def assign_panel():
             near += [c.code for c in vocab.children(code)]
         suggested = list(dict.fromkeys(near + [a.code for a in mention.alternatives] + resolver.suggest(mention.text, 6)))
         suggested = [c for c in suggested if c in labels and c not in current][:10]
-        title = f"Change the class of “{mention.text}”"
+        title = f"Change the EAGLE element of “{mention.text}”"
     else:
         return
     with st.container(border=True):
@@ -264,7 +264,7 @@ def assign_panel():
             if state.get("item_for") != (mention.start, mention.end):
                 state.item_index, state.item_for = 0, (mention.start, mention.end)
             st.radio(
-                "Which of its classes?",
+                "Which of its elements?",
                 list(range(len(mention.items))),
                 format_func=lambda i: labels.get(mention.items[i].code, "no class"),
                 key="item_index",
@@ -274,11 +274,11 @@ def assign_panel():
             state.item_index = 0
         ordered = suggested + [c for c in codes if c not in suggested]
         st.selectbox(
-            "EAGLE class",
+            "EAGLE element",
             ordered,
             index=None,
             format_func=lambda c: ("★ " if c in suggested else "") + labels[c],
-            placeholder="Search the EAGLE classes… (★ = suggested)",
+            placeholder="Search the EAGLE elements… (★ = suggested)",
             key=f"pick_{state.pick_round}",
             on_change=apply_pick,
             label_visibility="collapsed",
@@ -415,7 +415,7 @@ with right:
         [
             {
                 "text": m.text,
-                "EAGLE class": f"{item.code} {vocab.get(item.code).label}" if item.code else "–",
+                "EAGLE element": f"{item.code} {vocab.get(item.code).label}" if item.code else "–",
                 "BCV": item.bcv or "–",
                 "CLCplus practice": item.other_bcv or "–",
                 "confidence": item.confidence,

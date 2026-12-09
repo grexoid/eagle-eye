@@ -144,7 +144,7 @@ Consequently, EAGLE Eye was engineered as a **modular, deterministic 5-stage pip
    * **Integrity Checks (`analysis.py`):** Flags any lone BCV `2` (since selective mandatory values require at least one partner per the manual) without silently deleting it, and attaches *"CLCplus practice"* tooltips to plainly stated list elements where historical CLCplus barcodes diverged from the manual's default `3`.
 
 5. **Stage 5 — Human-in-the-Loop Expert Refinement (`overrides.py`, `analysis.py`):**
-   * Domain experts can reassign any highlight's EAGLE class (via a searchable picker prioritizing nearest hierarchical relatives and resolver alternatives marked with `★`), manually adjust any BCV, dismiss false positives, or select arbitrary unhighlighted text to add a new manual annotation.
+   * Domain experts can reassign any highlight's EAGLE element (via a searchable picker prioritizing nearest hierarchical relatives and resolver alternatives marked with `★`), manually adjust any BCV, dismiss false positives, or select arbitrary unhighlighted text to add a new manual annotation.
    * All edits are stored as span-anchored `Override` records (`replace`, `bcv`, `remove`, `add`) layered deterministically on top of the automatic analysis. If the user edits the source text, `reanchor()` automatically tracks overrides to their nearest surviving text occurrence and notifies the user if any wording was deleted.
 
 ### 4.2 Bi-Directional ISO 19144-2 Export Architecture (`isoexport.py` & `eagle-iso-mapper`)
@@ -158,8 +158,8 @@ An early approach that serialized custom XML directly inside EAGLE Eye was delib
 
 ### 4.3 User Interface and Hosted Demo Readiness (`app.py`, `frontend/index.html`, `auth.py`)
 
-* **Three-Column Interactive Workspace:** Pairs the color-coded annotated text pane (left: green = LCC, purple = LUA, gold = LCH) with a compact, collapsible resolved-class pane (middle, displaying confidence indicators, BCV badges, Eionet definitions, and decision rationales) and a full tabular audit log of every highlight (right, including section context, CLCplus practice notes, and runner-up alternatives).
-* **Bidirectional Synchronization:** Implemented via a lightweight custom frontend component (`eagle_eye/frontend/index.html`, 462 LOC) supporting click-to-highlight synchronization, auto-expanding class panels, double-underlined manual edits, and drag-to-select manual annotation.
+* **Three-Column Interactive Workspace:** Pairs the color-coded annotated text pane (left: green = LCC, purple = LUA, gold = LCH) with a compact, collapsible resolved-element pane (middle, displaying confidence indicators, BCV badges, Eionet definitions, and decision rationales) and a full tabular audit log of every highlight (right, including section context, CLCplus practice notes, and runner-up alternatives).
+* **Bidirectional Synchronization:** Implemented via a lightweight custom frontend component (`eagle_eye/frontend/index.html`, 462 LOC) supporting click-to-highlight synchronization, auto-expanding element panels, double-underlined manual edits, and drag-to-select manual annotation.
 * **Hosted Deployment Controls:** Includes an optional constant-time shared password gate (`eagle_eye/auth.py`, enabled via `APP_PASSWORD`, open by default for local runs), dynamic hot-reloaded example descriptions from `config/examples/` (overridable via `EAGLE_EYE_EXAMPLES_DIR`), compact `.txt`/`.md` file upload, and progressive loading spinners.
 
 ---
