@@ -23,7 +23,7 @@ def _conflict_text(vocab: Vocabulary, match: Match, first: str, second: str) -> 
     return "; ".join(f"{vocab.get(c).label} (excluded by {who[w]})" for c, w in match.conflicts)
 
 
-ONLY_CLASS, ONLY_DESCRIPTION = "▣", "✎"  # keys of the "Class vs. Description" column
+ONLY_CLASS, ONLY_DESCRIPTION = "◆", "▤"  # keys of the "Class vs. Description" column
 DESCRIPTION_COLOUR, CLASS_COLOUR = "#3b82f6", "#f59e0b"  # the two dots of the dumbbell
 
 _STYLE = f"""<style>

@@ -36,7 +36,7 @@ Tests: `uv run pytest` (they include the bar coding manual's worked examples)
 * **Loading.** A small server needs a while to start: the page shows its title at once with
   a spinner while the analysis code is imported and the vocabulary and language models are
   loaded (once per server start). The XML converter loads in the background; until it is
-  ready the *Export XML* panel says so and shows the download button as soon as it can.
+  ready the *Export to LCHS* panel says so and shows the download button as soon as it can.
 
 ## Examples
 
@@ -79,7 +79,7 @@ the text where it is still found.
 * **Bar code values:** every class carries a suggested bar code value (the BCV badge; a
   dashed badge means "assumed": no cue in the text). Select a highlight and use *Bar code
   value* to set it yourself.
-* **Export ISO LChS XML:** *Export XML* downloads the class as ISO 19144-2 LChS XML for the
+* **Export ISO LChS XML:** *Export to LCHS* (next to the EAGLE elements heading) downloads the class as ISO 19144-2 LChS XML for the
   FAO LChS tool. The conversion is done by the sibling project `eagle-iso-mapper` (set
   `EAGLE_ISO_MAPPER_DIR` if it is not next to `eagle-eye`): the class is written as a
   one-class EAGLE barcoding matrix, which the mapper converts with its SSSOM crosswalk.
@@ -199,7 +199,7 @@ The Matching tab ranks the classes of the chosen system by how well the EAGLE el
 description fit their bar codes. Each row shows the score, a dumbbell with the two coverages
 (blue: how much of the description the class covers; orange: how much of the class the
 description covers; hover for the values) and the elements as bubbles: plain ones are in both,
-**▣** marks an element only the class has, **✎** one only the description has. Classes that
+**◆** marks an element only the class has, **▤** one only the description has. Classes that
 exclude (value X) an element the description requires are listed under Conflicts.
 
 The code for two more views is kept in `systems_view.py` but not shown yet: pairs of classes of

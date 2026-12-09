@@ -221,7 +221,8 @@ left, main = st.columns([1.1, 2.4], gap="medium")
 left.subheader("Description", anchor=False)
 mapping_tab, matching_tab = main.tabs(["Mapping", "Matching"])
 middle, right = mapping_tab.columns([1.15, 1.25], gap="medium")
-middle.subheader("EAGLE elements", anchor=False)
+elements_head, export_slot = middle.columns([5, 4], vertical_alignment="center")
+elements_head.subheader("EAGLE elements", anchor=False)
 classes_slot = middle.empty()
 right.subheader("Highlight details", anchor=False)
 details_slot = right.empty()
@@ -422,17 +423,16 @@ with left:
 
 
 with middle:
-    context_col, export_col = st.columns([3, 2], vertical_alignment="center")
     summary = payload["summary"]
     if summary["domains"]:
         badges = " ".join(
             f'<span class="ee-chip" title="{html.escape("From the thematic domain of: " + ", ".join(dict.fromkeys(summary["domain_sources"][d])))}">{html.escape(d)}</span>'
             for d in summary["domains"]
         )
-        context_col.markdown(f'<span class="ee-muted">Context:</span> {badges}', unsafe_allow_html=True)
+        st.markdown(f'<span class="ee-muted">Context:</span> {badges}', unsafe_allow_html=True)
     else:
-        context_col.markdown('<span class="ee-muted">Context: none detected</span>', unsafe_allow_html=True)
-    with export_col.popover("⬇ Export XML", width="stretch"):
+        st.markdown('<span class="ee-muted">Context: none detected</span>', unsafe_allow_html=True)
+    with export_slot.popover("⬇ Export to LCHS", width="stretch"):
         export_panel(analysis)
     assign_panel()
     class_event = annotator(payload, "classes", selected, key="class-pane")
