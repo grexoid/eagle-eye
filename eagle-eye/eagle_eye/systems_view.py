@@ -120,8 +120,15 @@ def render(analysis: Analysis, vocab: Vocabulary) -> None:
     _best_match(analysis, vocab, Matcher(vocab), systems)
 
 
+def _labelled(label: str, control):
+    """A control on the line of its label ("Classes shown: [slider]"); `control` gets the column to draw in."""
+    label_col, control_col, _ = st.columns([2, 3, 5], vertical_alignment="center")
+    label_col.markdown(label)
+    return control(control_col)
+
+
 def _best_match(analysis: Analysis, vocab: Vocabulary, matcher: Matcher, systems: dict[str, Nomenclature]) -> None:
-    name = st.selectbox("Classification system", list(systems), key="match_system")
+    name = _labelled("Classification system:", lambda col: col.selectbox("Classification system", list(systems), key="match_system", label_visibility="collapsed"))
     system = systems[name]
     barcode = barcode_of(analysis)
     if not barcode.positive:
@@ -135,9 +142,7 @@ def _best_match(analysis: Analysis, vocab: Vocabulary, matcher: Matcher, systems
         + ("" if clear else f" · close to {ranked[1].ref.title} ({ranked[1].match.score:.2f})")
     )
     st.caption("Shared elements count fully, parent, child or sibling elements in part, elements the class excludes (X) against it.")
-    label_col, slider_col = st.columns([1, 6], vertical_alignment="center")
-    label_col.markdown("Classes shown:")
-    top = slider_col.slider("Classes shown", 3, min(15, len(ranked)), 8, key="match_top", label_visibility="collapsed")
+    top = _labelled("Classes shown:", lambda col: col.slider("Classes shown", 3, min(15, len(ranked)), 8, key="match_top", label_visibility="collapsed"))
     st.html(ranking_table(ranked[:top], vocab))
 
 

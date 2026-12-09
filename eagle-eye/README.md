@@ -195,6 +195,10 @@ JSON files in the format of the `eagle-barcoding-results` library (a sibling fol
 folder named in `EAGLE_BARCODING_RESULTS_DIR`); CLC is the one that ships with it. Every folder
 with readable classes appears as a system.
 
+The divider between the description and the tabs can be dragged to give the description more
+room (double-click it to reset); the width is remembered in the browser
+(`eagle_eye/frontend/splitter.js`).
+
 The Matching tab ranks the classes of the chosen system by how well the EAGLE elements of the
 description fit their bar codes. Each row shows the score, a dumbbell with the two coverages
 (blue: how much of the description the class covers; orange: how much of the class the
@@ -247,7 +251,7 @@ eagle_eye/systems_view.py the "Matching" tab of the page
 eagle_eye/isoexport.py  ISO 19144-2 LChS XML via the eagle-iso-mapper
 eagle_eye/lexicon.py    curated rules
 eagle_eye/vocabulary.py EAGLE matrix loader
-eagle_eye/frontend/     small component: annotated text + element pane, click handling
+eagle_eye/frontend/     small component: annotated text + element pane, click handling; splitter.js (draggable divider)
 eagle_eye/readers.py    upload readers (txt, md; Word/PDF plug in here)
 eagle_eye/examples.py   reads config/examples
 ```

@@ -5,6 +5,7 @@ Run with:  uv run streamlit run app.py
 
 import html
 import re
+from pathlib import Path
 
 import streamlit as st
 
@@ -18,6 +19,15 @@ st.markdown(
     [data-testid="stMainBlockContainer"], .block-container { padding-top: 0rem; padding-bottom: 1rem; }
     :root { --ee-lcc: #23904f; --ee-lua: #7b3fc4; --ee-lch: #a98200; }
     @media (prefers-color-scheme: dark) { :root { --ee-lcc: #5fd08a; --ee-lua: #b68cf2; --ee-lch: #f0c63c; } }
+    /* the description's header is as high as the tab bar next to it, with the same underline */
+    .ee-head { height: 40px; display: flex; align-items: center; font-weight: 600; font-size: 1rem;
+               border-bottom: 1px solid rgba(128,128,128,.25); box-sizing: border-box; }
+    /* the draggable divider between the description and the tabs (eagle_eye/frontend/splitter.js) */
+    .ee-splitter { position: absolute; top: 0; bottom: 0; width: 10px; cursor: col-resize; z-index: 20;
+                   background: linear-gradient(to right, transparent 4px, rgba(128,128,128,.3) 4px, rgba(128,128,128,.3) 6px, transparent 6px); }
+    .ee-splitter:hover, body.ee-dragging .ee-splitter { background: linear-gradient(to right, transparent 3px, var(--ee-lcc) 3px, var(--ee-lcc) 7px, transparent 7px); }
+    body.ee-dragging { user-select: none; cursor: col-resize; }
+    body.ee-dragging iframe { pointer-events: none; }
     .ee-muted { color: var(--text-color); opacity: .65; }
     .ee-chip { border: 1px solid rgba(128,128,128,.4); border-radius: 999px; padding: 1px 10px; margin-left: 4px;
                background: rgba(128,128,128,.12); cursor: help; white-space: nowrap; }
@@ -218,7 +228,7 @@ PANE_HEIGHT = 700  # px: the text, the element pane and the details table share 
 # the slots show a spinner in the classes and details panes until their content is built.
 # The description stays in view on the left; the right side has the mapping (elements, details) and the matching.
 left, main = st.columns([1.1, 2.4], gap="medium")
-left.subheader("Description", anchor=False)
+left.markdown('<div class="ee-head">Description</div>', unsafe_allow_html=True)
 mapping_tab, matching_tab = main.tabs(["Mapping", "Matching"])
 middle, right = mapping_tab.columns([1.15, 1.25], gap="medium")
 elements_head, export_slot = middle.columns([5, 4], vertical_alignment="center")
@@ -472,3 +482,6 @@ for name, event in (("text", text_event), ("classes", class_event)):
 
 with matching_tab:
     systems_view.render(analysis, vocab)
+
+# the draggable divider: a small script (it needs no data), run once per page load
+st.html(f"<script>{(Path(__file__).parent / 'eagle_eye' / 'frontend' / 'splitter.js').read_text(encoding='utf-8')}</script>", unsafe_allow_javascript=True)
