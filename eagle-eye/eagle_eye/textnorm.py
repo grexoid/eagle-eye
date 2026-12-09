@@ -12,23 +12,26 @@ from typing import NamedTuple
 import snowballstemmer
 
 _LINE_END = re.compile(r"[.!?:;][\"'”’)\]]*$")
+_LIST_OR_HEADING = re.compile(r"[-•*–·▪]\s|\d+[.)]\s|#")
 
 
 def soft_wraps(text: str) -> frozenset[int]:
     """Positions of the line breaks that only wrap a sentence (text copied from a PDF or a hard-wrapped file).
 
-    A break is a wrap when the line does not end like a sentence, list item or heading and the next line
-    goes on in lower case ("... that are not<newline>covered by ...") or the line ends in a comma. Breaks
-    after a full stop or colon, before an upper case word, a list marker or a blank line stay real breaks.
+    A sentence runs on to its next full stop (or "!", "?", ":", ";"), even across lines and even if that
+    full stop belongs to an abbreviation: a wrong join does less harm than a cut through the middle of a
+    sentence. So a line break is a wrap unless the line ends like a sentence, a blank line follows, or the
+    next line starts a list item or a Markdown heading (or the line itself is one).
     """
     wraps = set()
     for m in re.finditer(r"\n", text):
-        line = text[text.rfind("\n", 0, m.start()) + 1 : m.start()].rstrip()
-        nxt = text[m.end() :].lstrip(" \t\r“‘\"'([")
+        line = text[text.rfind("\n", 0, m.start()) + 1 : m.start()].strip()
+        nxt = text[m.end() :].lstrip(" \t\r")
         if not line or not nxt or nxt[0] == "\n" or _LINE_END.search(line):
             continue
-        if nxt[0].islower() or line.endswith(","):
-            wraps.add(m.start())
+        if line.startswith("#") or _LIST_OR_HEADING.match(nxt):
+            continue
+        wraps.add(m.start())
     return frozenset(wraps)
 
 

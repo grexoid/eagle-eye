@@ -15,8 +15,11 @@ def entry(analysis, code, negated=None):
 def test_wrapped_lines_are_told_from_real_breaks():
     text = "Areas that are not  \ncovered by vegetation,\nor impervious.\nNext line\n- list item\n\nParagraph"
     wraps = soft_wraps(text)
-    assert text.index("not  \n") + 5 in wraps  # the next line goes on in lower case
+    assert text.index("not  \n") + 5 in wraps  # the sentence runs on to its full stop
     assert text.index("vegetation,\n") + 11 in wraps  # a comma at the end of the line
+    river = "Water flows into the Danube\nRiver and the Sava. Next."
+    assert river.index("\n") in soft_wraps(river)  # even before a capital letter
+    assert len(sentence_spans(river)) == 2
     assert text.index("impervious.\n") + 11 not in wraps  # the sentence ends
     assert text.index("Next line\n") + 9 not in wraps  # a list marker follows
     spans = sentence_spans("Bare soil that is not\r\ncovered by vegetation. Trees.")
