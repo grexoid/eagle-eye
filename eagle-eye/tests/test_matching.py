@@ -104,3 +104,17 @@ def test_airport_description_finds_the_airport_class_in_the_clc_library():
     airports = clc.get("1.2.4")
     ranked = Matcher(vocab).rank(barcode_of(analyze(airports.description)), clc)
     assert ranked[0].ref.code == airports.code
+
+
+def test_ranking_table_has_dumbbells_and_keyed_bubbles():
+    from eagle_eye.systems_view import ONLY_CLASS, ONLY_DESCRIPTION, ranking_table
+
+    systems = load_nomenclatures()
+    if not systems:
+        pytest.skip("the eagle-barcoding-results library is not next to eagle-eye")
+    vocab = load_vocabulary()
+    ranked = Matcher(vocab).rank(barcode_of(analyze(NATURAL_GRASSLAND)), next(iter(systems.values())))[:3]
+    table = ranking_table(ranked, vocab)
+    assert table.count('class="dumbbell"') == 3 and "Description covered by the class" in table
+    assert ONLY_CLASS in table and ONLY_DESCRIPTION in table
+    assert "Class vs. Description" in table

@@ -18,8 +18,6 @@ st.markdown(
     [data-testid="stMainBlockContainer"], .block-container { padding-top: 0rem; padding-bottom: 1rem; }
     :root { --ee-lcc: #23904f; --ee-lua: #7b3fc4; --ee-lch: #a98200; }
     @media (prefers-color-scheme: dark) { :root { --ee-lcc: #5fd08a; --ee-lua: #b68cf2; --ee-lch: #f0c63c; } }
-    .ee-legend { display: flex; flex-wrap: wrap; gap: 4px 22px; margin: -.4rem 0 .8rem; font-size: 1rem; }
-    .ee-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 7px; }
     .ee-muted { color: var(--text-color); opacity: .65; }
     .ee-chip { border: 1px solid rgba(128,128,128,.4); border-radius: 999px; padding: 1px 10px; margin-left: 4px;
                background: rgba(128,128,128,.12); cursor: help; white-space: nowrap; }
@@ -37,14 +35,6 @@ if not check_password():  # APP_PASSWORD switches it on; without it the app is o
 
 # The title comes first, so a visitor sees the page at once while the rest loads below.
 st.title("🦅 EAGLE Eye", anchor=False)
-st.markdown(
-    '<div class="ee-legend">'
-    '<span><i style="background:var(--ee-lcc)"></i>Land Cover (LCC)</span>'
-    '<span><i style="background:var(--ee-lua)"></i>Land Use (LUA)</span>'
-    '<span><i style="background:var(--ee-lch)"></i>Land Characteristics (LCH)</span>'
-    "</div>",
-    unsafe_allow_html=True,
-)
 
 with st.spinner("Starting EAGLE Eye… the first visit after a restart takes a moment."):
     # importing the analysis code (stemmer, language tools, the XML converter) takes a few seconds on a small server
@@ -224,10 +214,13 @@ vocab = load_models()
 
 PANE_HEIGHT = 700  # px: the text, the element pane and the details table share it
 
-# The three columns and their headers come first, so the page has its shape while the analysis runs;
+# The columns and their headers come first, so the page has its shape while the analysis runs;
 # the slots show a spinner in the classes and details panes until their content is built.
-left, middle, right = st.columns([1.1, 1.15, 1.25], gap="medium")
+# The description stays in view on the left; the right side has the mapping (elements, details) and the matching.
+left, main = st.columns([1.1, 2.4], gap="medium")
 left.subheader("Description", anchor=False)
+mapping_tab, matching_tab = main.tabs(["Mapping", "Matching"])
+middle, right = mapping_tab.columns([1.15, 1.25], gap="medium")
 middle.subheader("EAGLE elements", anchor=False)
 classes_slot = middle.empty()
 right.subheader("Highlight details", anchor=False)
@@ -477,5 +470,5 @@ for name, event in (("text", text_event), ("classes", class_event)):
             state.selection, state.pending = event["selection"], None
         st.rerun()
 
-st.divider()
-systems_view.render(analysis, vocab)
+with matching_tab:
+    systems_view.render(analysis, vocab)

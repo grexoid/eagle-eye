@@ -195,9 +195,8 @@ def test_classification_systems_section_ranks_classes(app):
 
     if not load_nomenclatures():
         pytest.skip("the eagle-barcoding-results library is not next to eagle-eye")
-    assert [t.label for t in app.tabs] == ["Best matching class", "Compare within a system", "Compare two systems"]
+    assert [t.label for t in app.tabs] == ["Mapping", "Matching"]
     assert any("Best match:" in m.value for m in app.markdown)
-    assert any("Only one classification system" in i.value for i in app.info)
 
 
 def test_tidy_text_button_cleans_the_editor_text(app):

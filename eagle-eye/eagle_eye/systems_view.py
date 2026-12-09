@@ -1,10 +1,12 @@
-"""The "Classification systems" section of the page: best matching class, internal comparison,
-comparison of two systems. The logic is in eagle_eye.matching; this only lays it out."""
+"""The "Matching" tab of the page: best matching class (and, not wired in yet, the comparison inside a
+system and between two systems). The logic is in eagle_eye.matching; this only lays it out."""
+
+import html
 
 import streamlit as st
 
 from .analysis import Analysis
-from .matching import Match, Matcher, barcode_of
+from .matching import Match, Matcher, Ranked, barcode_of
 from .nomenclature import Nomenclature, load_nomenclatures
 from .vocabulary import Vocabulary
 
@@ -21,20 +23,101 @@ def _conflict_text(vocab: Vocabulary, match: Match, first: str, second: str) -> 
     return "; ".join(f"{vocab.get(c).label} (excluded by {who[w]})" for c, w in match.conflicts)
 
 
+ONLY_CLASS, ONLY_DESCRIPTION = "▣", "✎"  # keys of the "Class vs. Description" column
+DESCRIPTION_COLOUR, CLASS_COLOUR = "#3b82f6", "#f59e0b"  # the two dots of the dumbbell
+
+_STYLE = f"""<style>
+.ee-rank {{ width: 100%; table-layout: fixed; border-collapse: collapse; font-size: .85rem; }}
+.ee-rank .bubble.conflict {{ white-space: normal; }}
+.ee-rank th {{ text-align: left; font-weight: 600; padding: 4px 8px; border-bottom: 1px solid rgba(128,128,128,.4); vertical-align: bottom; }}
+.ee-rank th .key {{ display: block; }}
+.ee-rank td {{ padding: 5px 8px; border-bottom: 1px solid rgba(128,128,128,.18); vertical-align: top; }}
+.ee-rank td.num {{ text-align: right; font-variant-numeric: tabular-nums; }}
+.ee-rank .bubble {{ display: inline-block; margin: 1px 3px 2px 0; padding: 0 8px; border-radius: 999px; border: 1px solid rgba(128,128,128,.45);
+                    background: rgba(128,128,128,.1); white-space: nowrap; cursor: help; }}
+.ee-rank .bubble.class {{ border-color: {CLASS_COLOUR}; background: {CLASS_COLOUR}22; }}
+.ee-rank .bubble.description {{ border-color: {DESCRIPTION_COLOUR}; background: {DESCRIPTION_COLOUR}22; }}
+.ee-rank .bubble.conflict {{ border-color: #dc2626; background: #dc262622; }}
+.ee-rank .key {{ opacity: .7; font-weight: 400; }}
+.ee-rank .dot {{ display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin: 0 3px 0 6px; }}
+.ee-rank .score {{ display: inline-block; height: 6px; border-radius: 3px; background: #23904f; margin-left: 6px; }}
+.ee-rank .dumbbell {{ position: relative; display: block; width: 110px; height: 16px; margin: 3px 6px; border-bottom: 1px solid rgba(128,128,128,.35); box-sizing: content-box; }}
+.ee-rank .dumbbell .bar {{ position: absolute; top: 7px; height: 3px; border-radius: 2px; background: rgba(128,128,128,.8); }}
+.ee-rank .dumbbell .dot-d {{ position: absolute; top: 3px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; }}
+</style>"""
+
+
+def dumbbell(description_covered: float, class_covered: float) -> str:
+    """Inline dumbbell on a 0..1 line: a dot per coverage joined by a bar; each dot has its value as hover text.
+
+    Plain HTML and CSS: the sanitiser behind st.html removes SVG.
+    """
+    lo, hi = sorted((description_covered, class_covered))
+    dot = lambda value, colour, tip: (  # noqa: E731
+        f'<span class="dot-d" style="left:{value * 100:.1f}%;background:{colour}" title="{html.escape(tip)}"></span>'
+    )
+    return (
+        f'<span class="dumbbell" title="{html.escape(f"Description covered: {description_covered:.2f} · Class covered: {class_covered:.2f}")}">'
+        f'<span class="bar" style="left:{lo * 100:.1f}%;width:{(hi - lo) * 100:.1f}%"></span>'
+        + dot(description_covered, DESCRIPTION_COLOUR, f"Description covered by the class: {description_covered:.2f}")
+        + dot(class_covered, CLASS_COLOUR, f"Class covered by the description: {class_covered:.2f}")
+        + "</span>"
+    )
+
+
+def _bubble(vocab: Vocabulary, code: str, kind: str = "", tip: str = "") -> str:
+    label = html.escape(vocab.get(code).label)
+    key = {"class": ONLY_CLASS, "description": ONLY_DESCRIPTION}.get(kind, "")
+    title = html.escape(f"{code} {vocab.get(code).label}" + (f" – {tip}" if tip else ""))
+    return f'<span class="bubble {kind}" title="{title}">{label}{f" {key}" if key else ""}</span>'
+
+
+def difference_bubbles(vocab: Vocabulary, match: Match) -> str:
+    """The elements of the comparison as label bubbles: shared ones plain, the others with the key of their side."""
+    shared = [_bubble(vocab, a, tip=("also in the class" if a == b else f"class has {vocab.get(b).label}") + f" (credit {credit:.2f})") for a, b, credit in match.shared]
+    only_class = [_bubble(vocab, c, "class", "only in the class") for c in dict.fromkeys(match.only_b)]
+    only_description = [_bubble(vocab, c, "description", "only in the description") for c in dict.fromkeys(match.only_a)]
+    return "".join(shared + only_class + only_description) or "–"
+
+
+def ranking_table(ranked: list[Ranked], vocab: Vocabulary) -> str:
+    """The best matching classes as an HTML table (a dataframe cannot draw dumbbells or bubbles)."""
+    head = (
+        "<tr><th style=\"width:2rem\">#</th><th style=\"width:15%\">Class</th><th style=\"width:4.5rem\">Score</th>"
+        f'<th style=\"width:150px\">Statistics <span class="key"><span class="dot" style="background:{DESCRIPTION_COLOUR}"></span>description covered'
+        f'<span class="dot" style="background:{CLASS_COLOUR}"></span>class covered</span></th>'
+        f'<th>Class vs. Description <span class="key">{ONLY_CLASS} only in class · {ONLY_DESCRIPTION} only in description</span></th>'
+        "<th style=\"width:14%\">Conflicts</th></tr>"
+    )
+    rows = []
+    for r in ranked:
+        m = r.match
+        conflicts = "".join(
+            f'<span class="bubble conflict" title="{html.escape("excluded by " + ("the description" if who == "a" else r.ref.code))}">{html.escape(vocab.get(c).label)}</span>'
+            for c, who in m.conflicts
+        )
+        rows.append(
+            f"<tr><td class=\"num\">{r.rank}</td>"
+            f'<td title="{html.escape(r.ref.code)}"><b>{html.escape(r.ref.label)}</b> <span class="key">{html.escape(r.ref.code)}</span></td>'
+            f'<td class="num">{m.score:.2f}<span class="score" style="width:{round(m.score * 40)}px"></span></td>'
+            f"<td>{dumbbell(m.precision, m.recall)}</td>"
+            f"<td>{difference_bubbles(vocab, m)}</td>"
+            f"<td>{conflicts or '–'}</td></tr>"
+        )
+    return _STYLE + f'<table class="ee-rank">{head}{"".join(rows)}</table>'
+
+
 def render(analysis: Analysis, vocab: Vocabulary) -> None:
+    """The "Matching" tab: the classes of a classification system that fit the description best.
+
+    `_within` (classes of one system that overlap) and `_across` (crosswalk between two systems) are
+    not shown yet: they are meant to come back as a tab of their own.
+    """
     systems = load_nomenclatures()
-    st.subheader("Classification systems", anchor=False)
     if not systems:
         st.caption("No classification system found. Put bar coded classes in eagle-barcoding-results/<SYSTEM>/ (see README).")
         return
-    matcher = Matcher(vocab)
-    match_tab, inside_tab, across_tab = st.tabs(["Best matching class", "Compare within a system", "Compare two systems"])
-    with match_tab:
-        _best_match(analysis, vocab, matcher, systems)
-    with inside_tab:
-        _within(vocab, matcher, systems)
-    with across_tab:
-        _across(vocab, matcher, systems)
+    _best_match(analysis, vocab, Matcher(vocab), systems)
 
 
 def _best_match(analysis: Analysis, vocab: Vocabulary, matcher: Matcher, systems: dict[str, Nomenclature]) -> None:
@@ -57,29 +140,7 @@ def _best_match(analysis: Analysis, vocab: Vocabulary, matcher: Matcher, systems
         "the class excludes (value X) counts against it."
     )
     top = st.slider("Classes shown", 3, min(15, len(ranked)), 8, key="match_top")
-    st.dataframe(
-        [
-            {
-                "#": r.rank,
-                "code": r.ref.code,
-                "class": r.ref.label,
-                "score": r.match.score,
-                "description covered": r.match.precision,  # how much of the description the class bar code covers
-                "class covered": r.match.recall,  # how much of the class bar code the description covers
-                "class has, description lacks": _names(vocab, r.match.only_b),
-                "description has, class lacks": _names(vocab, r.match.only_a),
-                "conflicts": _conflict_text(vocab, r.match, "the description", r.ref.code),
-            }
-            for r in ranked[:top]
-        ],
-        hide_index=True,
-        width="stretch",
-        column_config={
-            "score": st.column_config.ProgressColumn("score", min_value=0.0, max_value=1.0, format="%.2f"),
-            "description covered": st.column_config.NumberColumn(format="%.2f"),
-            "class covered": st.column_config.NumberColumn(format="%.2f"),
-        },
-    )
+    st.html(ranking_table(ranked[:top], vocab))
 
 
 def _within(vocab: Vocabulary, matcher: Matcher, systems: dict[str, Nomenclature]) -> None:
