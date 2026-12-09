@@ -198,3 +198,14 @@ def test_classification_systems_section_ranks_classes(app):
     assert [t.label for t in app.tabs] == ["Best matching class", "Compare within a system", "Compare two systems"]
     assert any("Best match:" in m.value for m in app.markdown)
     assert any("Only one classification system" in i.value for i in app.info)
+
+
+def test_tidy_text_button_cleans_the_editor_text(app):
+    app.session_state["mode"] = "✏️ Edit"
+    app.run()
+    app.text_area(key="editor").set_value("Areas that are not\ncovered by trees, or shrubs.").run()
+    next(b for b in app.button if b.label == "Tidy text").click().run()
+    assert not app.exception
+    assert app.session_state["doc"] == "Areas that are not covered by trees, or shrubs."
+    assert app.text_area(key="editor").value == app.session_state["doc"]
+    assert any("Tidied the text" in i.value for i in app.info)

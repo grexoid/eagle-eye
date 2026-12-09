@@ -53,7 +53,8 @@ read another folder (e.g. a mounted volume on a hosted deployment).
 Uploaded files and examples are tidied first (`eagle_eye/prepare.py`), so the analysis reads
 one sentence per sentence and nothing but words. The tidied text replaces the description
 (the Edit view shows it) and a note says what was done. Text typed or pasted in the Edit view
-is left as it is.
+is left as it is until you press **Tidy text** above the text field; manual changes follow
+the text where it is still found.
 
 * **Plain text:** special and invisible characters (non-breaking spaces, soft hyphens, tabs)
   become plain spaces, `•`/`–` bullets become `- `, a short title line gets a blank line below

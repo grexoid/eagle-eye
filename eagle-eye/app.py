@@ -123,6 +123,14 @@ def commit_editor():
     set_document(state.editor, state.doc_name, keep_overrides=True)
 
 
+def tidy_editor():
+    """Tidy the text in the editor (typed or pasted); manual changes follow where their text still is."""
+    tidied = tidy_for("", state.editor)
+    set_document(tidied.text, state.doc_name, keep_overrides=True)
+    state.editor = tidied.text  # the text area shows the tidied text
+    state.notice = state.notice or tidied.summary or "The text is already tidy."
+
+
 def rerun():
     """Run the analysis again from scratch: reload the models and the examples. Text and manual changes stay."""
     load_models.clear()
@@ -390,6 +398,12 @@ with left:
     )
 
     if state.mode == EDIT:
+        st.button(
+            "Tidy text",
+            on_click=tidy_editor,
+            help="Cleans up the text: joins lines that only wrap a sentence, replaces special spaces and bullets, "
+            "removes Markdown markup. Manual changes are kept where their text is still there.",
+        )
         st.text_area(
             "Text",
             value=state.doc,
