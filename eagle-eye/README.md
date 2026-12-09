@@ -105,6 +105,14 @@ or more EAGLE elements, with a confidence (●●●/●●○/●○○) and th
   a majority is usually > 50 %), *sparse / occasional / rare / few* → Scattered Pattern
   ("occurs only sporadically, is not dominating"). *Occasional grazing* stays the management
   element of that name.
+* **Longer sentences.** Lines that only wrap a sentence (text from a PDF or a hard-wrapped file)
+  do not end it, so "that are not / covered by vegetation or impervious materials" is still
+  one exclusion. *Does not exceed 10 %* is a limit, not an exclusion. A sentence that hands a
+  case to another class ("... should instead be classified as *herbaceous vegetation*") is set
+  aside as a whole, like the guide's generalisation advice. An element that is excluded in a
+  sentence and named again in it (without "but" or "however" in between) restates the exclusion
+  instead of becoming a second, positive entry. *Construction activities / sites* are Areas
+  Under Construction (LUA), not artificial surfaces.
 
 The element pane shows each element's confidence, a "why this element" panel (reasons,
 definition, alternatives) and the context. Wording without a matching element (e.g.

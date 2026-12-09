@@ -11,6 +11,43 @@ from typing import NamedTuple
 
 import snowballstemmer
 
+_LINE_END = re.compile(r"[.!?:;][\"'”’)\]]*$")
+
+
+def soft_wraps(text: str) -> frozenset[int]:
+    """Positions of the line breaks that only wrap a sentence (text copied from a PDF or a hard-wrapped file).
+
+    A break is a wrap when the line does not end like a sentence, list item or heading and the next line
+    goes on in lower case ("... that are not<newline>covered by ...") or the line ends in a comma. Breaks
+    after a full stop or colon, before an upper case word, a list marker or a blank line stay real breaks.
+    """
+    wraps = set()
+    for m in re.finditer(r"\n", text):
+        line = text[text.rfind("\n", 0, m.start()) + 1 : m.start()].rstrip()
+        nxt = text[m.end() :].lstrip(" \t\r“‘\"'([")
+        if not line or not nxt or nxt[0] == "\n" or _LINE_END.search(line):
+            continue
+        if nxt[0].islower() or line.endswith(","):
+            wraps.add(m.start())
+    return frozenset(wraps)
+
+
+_SENTENCE_BREAK = re.compile(r"(?<=[.!?])\s+(?=[A-Z\"(\[])|\n+")
+
+
+def sentence_spans(text: str) -> list[tuple[int, int]]:
+    """(start, end) of the sentences. A line break that only wraps a sentence does not end it."""
+    wraps = soft_wraps(text)
+    spans, start = [], 0
+    for m in _SENTENCE_BREAK.finditer(text):
+        if m.group() == "\n" and m.start() in wraps:
+            continue
+        spans.append((start, m.start()))
+        start = m.end()
+    spans.append((start, len(text)))
+    return [s for s in spans if s[1] > s[0]]
+
+
 # Hyphens and punctuation separate tokens, so "Grass-Like" and "grass like" match alike.
 _WORD = re.compile(r"[^\W_]+")
 

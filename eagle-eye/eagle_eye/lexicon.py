@@ -89,6 +89,8 @@ _RULES = (
             _rule("LCC", r"\b(?:roads?|pavements?|paved|asphalt|concrete|impervious|sealed\s+(?:surfaces?|areas?|soils?)|car\s+parks?)\b", "LCC-1_1_1_3", strength=0.75),
             _rule("LCC", r"\b(?:built-?up|urban\s+fabric|artificial\s+surfaces?|constructions?)\b", "LCC-1_1", strength=0.7),
             # ---------------------------------------------------------------- LUA
+            _rule("LUA", r"\b(?:(?:areas?\s+)?under\s+construction|construction\s+(?:activit(?:y|ies)|sites?|works?|areas?)|building\s+sites?)\b",
+                  "LUA-6_1", score=2.5, note="areas under construction (transitional)"),
             _rule("LUA", r"\b(?:no|without|minimal|minimum|negligible)\s+human\s+(?:influence|impact|intervention|disturbance|interference|activity|pressure)\b",
                   "LUA-6_3", note="no human influence"),
             _rule("LUA", r"\b(?:(?:low|moderate|medium|little|high|strong|intensive|heavy|limited|slight|reduced|light|weak|minor|major|considerable|significant|substantial|marked|continuous|permanent)\s+)?human\s+(?:influence|impact|intervention|disturbance|interference|activity|pressure|use)\b",

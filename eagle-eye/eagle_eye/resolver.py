@@ -24,7 +24,7 @@ from functools import cache
 
 from .extractor import Item, Mention, Ranked
 from .lexicon import GENERIC_WORDS, PARTICIPLE, RULES
-from .textnorm import Token, compound_heads, lemma, lemmas, tokenize
+from .textnorm import Token, compound_heads, lemma, lemmas, sentence_spans, tokenize
 from .vocabulary import Vocabulary, load_vocabulary
 
 DOMAIN_NAMES = {
@@ -49,8 +49,6 @@ GENERIC = frozenset(lemma(w) for w in GENERIC_WORDS)
 HIGH, MEDIUM = 0.70, 0.50
 RETRIEVAL_TOP = 3
 RETRIEVAL_MIN_COSINE = 0.25
-
-_SENTENCE_BREAK = re.compile(r"(?<=[.!?])\s+(?=[A-Z\"(\[])|\n+")
 
 
 def content_lemmas(text: str) -> list[str]:
@@ -121,12 +119,7 @@ class _Context:
 
     @classmethod
     def build(cls, text: str) -> "_Context":
-        spans, start = [], 0
-        for m in _SENTENCE_BREAK.finditer(text):
-            spans.append((start, m.start()))
-            start = m.end()
-        spans.append((start, len(text)))
-        return cls(text, tokenize(text), [s for s in spans if s[1] > s[0]])
+        return cls(text, tokenize(text), sentence_spans(text))
 
     def sentence(self, pos: int) -> tuple[int, int]:
         return next((s for s in self.sentences if s[0] <= pos < s[1] or pos == s[1]), (0, len(self.text)))

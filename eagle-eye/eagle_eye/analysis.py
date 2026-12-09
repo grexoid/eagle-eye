@@ -1,12 +1,14 @@
 """Text in, annotated EAGLE analysis out: extraction, resolution, class pane entries."""
 
+import re
 from collections import Counter
 
 from . import barcode
 from .extractor import Analysis, Entry, Item, Mention, extract
 from .overrides import Override
 from .resolver import DOMAIN_NAMES, Resolver
-from .sections import APPLICABLE, EXCLUDED, GENERALISATION, INCLUDES, PARTICULARITY, find_sections, section_of
+from .sections import APPLICABLE, EXCLUDED, GENERALISATION, INCLUDES, PARTICULARITY, REASSIGNED, find_sections, section_of
+from .textnorm import sentence_spans
 from .vocabulary import BLOCKS, Vocabulary, load_vocabulary
 
 DEFINITION_LIMIT = 420
@@ -201,6 +203,58 @@ def _apply_sections(text: str, mentions: list[Mention]) -> None:
                     i.bcv_reasons = [f"special case under '{m.section_title}': optional"]
 
 
+# "... should instead be classified as 'herbaceous vegetation'": the sentence describes a case of another class.
+# Not "... are assigned to this class".
+_REASSIGNED = re.compile(
+    r"\b(?:should|must|shall|will|is|are|has to|have to|needs? to)\s+(?:(?:then|instead|rather)\s+)*(?:be\s+)?"
+    r"(?:classified|assigned|mapped|allocated|attributed|categori[sz]ed)\s+(?P<prep>as|to|into|under|in)\s+(?!this\b|the same\b)",
+    re.IGNORECASE,
+)
+
+
+def _apply_reassignment(text: str, mentions: list[Mention]) -> None:
+    """Set aside the elements of a sentence that hands a case over to another class.
+
+    "If an area of bare soil is seasonally covered by vegetation, it should instead be classified as
+    'herbaceous vegetation'": bare soil, vegetation and herbaceous vegetation all belong to that other case,
+    so none of them is part of this class.
+    """
+    for start, end in sentence_spans(text):
+        cue = _REASSIGNED.search(text, start, end)
+        if not cue:
+            continue
+        title = " ".join(cue.group().split()[:-1])  # without the preposition
+        for m in mentions:
+            if not start <= m.start < end or m.section is not None:
+                continue
+            m.muted, m.section, m.section_title = True, REASSIGNED, title
+            for i in m.items:
+                if i.code:
+                    i.bcv, i.negated = None, False
+                    i.bcv_reasons = [f"the sentence assigns this case to another class ('{title}')"]
+
+
+def _restate_exclusions(text: str, mentions: list[Mention]) -> None:
+    """An element that is excluded in a sentence and named again in it without a cue of its own restates the exclusion.
+
+    "Areas not covered by vegetation, where vegetation cover does not exceed 10 %": both mentions are the same exclusion.
+    Not across "but", "however" and the like.
+    """
+    for start, end in sentence_spans(text):
+        inside = [m for m in mentions if start <= m.start < end and not m.muted]
+        excluded = {i.code: m for m in inside for i in m.items if i.code and i.negated and i.bcv == "X"}
+        for m in inside:
+            for i in m.items:
+                first = excluded.get(i.code or "")
+                if first is None or first is m or i.negated or i.bcv != "3" or i.bcv_basis != "assumed" or i.origin != "automatic":
+                    continue
+                a, b = sorted((first, m), key=lambda x: x.start)
+                if barcode.SOFT_BREAK.search(text, a.end, b.start):
+                    continue
+                i.bcv, i.negated, i.bcv_basis = "X", True, "cue"
+                i.bcv_reasons = ["restates the exclusion of the same element in this sentence"]
+
+
 def vocab_is_parameter(code: str) -> bool:
     return load_vocabulary().get(code).is_parameter
 
@@ -223,6 +277,8 @@ def analyze(text: str, vocab: Vocabulary | None = None, overrides: list[Override
         mentions = _apply_overrides(text, mentions, overrides, vocab)
     barcode.assign(text, mentions)
     _apply_sections(text, mentions)
+    _apply_reassignment(text, mentions)
+    _restate_exclusions(text, mentions)
     _note_clcplus_practice(text, mentions)
     for ov in (o for o in overrides or () if o.action == "bcv"):
         _apply_bcv(mentions, ov)

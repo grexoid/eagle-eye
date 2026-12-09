@@ -1,0 +1,11 @@
+This class represents open soil areas that are permanently not covered by vegetation, regardless of  
+whether their origin is natural or artificial, and where vegetation cover does not exceed 10%. If an area  
+of bare soil is seasonally covered by vegetation exceeding 10%, it should instead be classified as  
+“herbaceous vegetation.”  
+The class includes both naturally occurring bare soil and managed or artificial surfaces that are not  
+covered by vegetation or impervious materials, such as sand areas on golf courses, playground sand,  
+beach volleyball courts, and equestrian facilities.  
+Areas associated with construction activities are not included in this class. Bare soil within construction  
+sites, or areas temporarily cleared due to construction (e.g., temporary parking or access areas), should  
+be classified as other constructed areas, as the absence of vegetation in these areas is temporary rather  
+than permanent.

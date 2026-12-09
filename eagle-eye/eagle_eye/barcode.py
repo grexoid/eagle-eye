@@ -20,10 +20,11 @@ as defining (3) and flagged as assumed.
 import re
 
 from .extractor import Item, Mention
+from .textnorm import soft_wraps
 from .vocabulary import load_vocabulary
 
 _BREAK = re.compile(r"(?<!e\.g\.)(?<!i\.e\.)(?<=[.!?])\s|[;:\n]")  # "e.g. lakes" does not end a sentence
-_SOFT_BREAK = re.compile(r"\b(?:but|however|whereas|while|although|though)\b", re.IGNORECASE)
+SOFT_BREAK = re.compile(r"\b(?:but|however|whereas|while|although|though)\b", re.IGNORECASE)
 
 _STRONG_OPTIONAL = (
     r"frequently|often|sometimes|occasionally|typically|usually|commonly|rarely|exceptionally|"
@@ -58,6 +59,10 @@ _ONLY_LEAD = re.compile(rf"\b(?P<cue>{_ONLY})\W+(?:[\w-]+\W+){{0,2}}$", re.IGNOR
 _ONLY_TRAIL = re.compile(rf"^\W*(?:[\w-]+\W+){{0,2}}(?:{_ONLY})\b", re.IGNORECASE)
 _PAIRED_LEAD = re.compile(rf"\b(?:{_PAIRED})(?: of)?\W+(?:[\w-]+\W+){{0,3}}$", re.IGNORECASE)
 _NO_OR = re.compile(r"\bno\s+or\s+\w+\W*$", re.IGNORECASE)  # "under no or moderate influence": a degree, not an exclusion
+_COMPARATOR = re.compile(  # "does not exceed 10 %", "not more than 5 m": a limit, not an exclusion
+    r"\b(?:not|no)\s+(?:exceed(?:s|ed|ing)?|(?:more|less|greater|higher|lower|fewer|larger|smaller)\s+than)\W+(?:[\w-]+\W+){0,1}$",
+    re.IGNORECASE,
+)
 _CONNECTOR = re.compile(
     r"^[\s,]*(?:(?:(?:and/or|and|or|as well as|plus|&|either)\b[\s,]*)+)?(?:(?:of|with|the|a|an|other)\s+)*(?:\w+ly\s+)?$",
     re.IGNORECASE,
@@ -68,7 +73,10 @@ STRENGTH = {"5": 5, "3": 4, "4": 3, "2": 2, "1": 1}
 
 def _clauses(text: str) -> list[tuple[int, int]]:
     spans, start = [], 0
+    wraps = soft_wraps(text)
     for m in _BREAK.finditer(text):
+        if m.start() in wraps:  # a line that only wraps the sentence
+            continue
         spans.append((start, m.start()))
         start = m.end()
     spans.append((start, len(text)))
@@ -78,7 +86,7 @@ def _clauses(text: str) -> list[tuple[int, int]]:
 def _subclause(text: str, clause: tuple[int, int], mention: Mention) -> tuple[int, int]:
     """Bounds of the part of the clause the mention stands in (split at "but", "however", ...)."""
     start, end = clause
-    for m in _SOFT_BREAK.finditer(text, clause[0], clause[1]):
+    for m in SOFT_BREAK.finditer(text, clause[0], clause[1]):
         if m.end() <= mention.start:
             start = m.end()
         elif m.start() >= mention.end:
@@ -95,7 +103,7 @@ def _state(text: str, clause: tuple[int, int], m: Mention) -> tuple[str, str]:
     lead, trail = text[max(start, m.start - _LEAD_TAIL) : m.start], text[m.end : end]
     before, after = text[start : m.start], trail
 
-    if not _NO_OR.search(lead):
+    if not _NO_OR.search(lead) and not _COMPARATOR.search(lead):
         if cue := _EXCLUDING_LEAD.search(lead):
             return "X", f"excluded by '{cue.group('cue')}'"
     if cue := _EXCLUDING_TRAIL.search(after):

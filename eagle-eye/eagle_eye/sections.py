@@ -22,6 +22,7 @@ from dataclasses import dataclass
 EXCLUDED = "excluded"
 GENERALISATION = "generalisation"
 PARTICULARITY = "particularity"
+REASSIGNED = "reassigned"  # a sentence that sends a case to another class ("... should be classified as ...")
 # Lists the guide gives its elements in. They do not change the reading by the manual; the note on
 # CLCplus practice (see eagle_eye.analysis) looks at them.
 APPLICABLE = "applicable"
