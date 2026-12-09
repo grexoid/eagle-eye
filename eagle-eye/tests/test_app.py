@@ -179,3 +179,12 @@ def test_the_page_starts_empty_with_the_loaders_above_the_text():
     assert not [s for s in at.selectbox if s.key and s.key.startswith("pick_")]
     # the examples are there to choose from
     assert list(example_box(at).options) == ["CLC 3.2.1 Natural grassland", "CLC 321 Natural grassland (illustrated guide)"]
+
+
+def test_rerun_keeps_the_text_and_manual_changes(app):
+    select_highlight(app, "trees")
+    picker(app).select("LCC-2_1").run()
+    before = (app.session_state["doc"], list(app.session_state["overrides"]))
+    next(b for b in app.button if b.label == "↻ Re-run").click().run()
+    assert not app.exception
+    assert (app.session_state["doc"], list(app.session_state["overrides"])) == before

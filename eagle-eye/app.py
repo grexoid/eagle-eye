@@ -122,6 +122,13 @@ def commit_editor():
     set_document(state.editor, state.doc_name, keep_overrides=True)
 
 
+def rerun():
+    """Run the analysis again from scratch: reload the models and the examples. Text and manual changes stay."""
+    load_models.clear()
+    picker_options.clear()
+    state.rerun_count = state.get("rerun_count", 0) + 1  # the page redraws; the callback ends the run, Streamlit reruns
+
+
 def load_sample():
     label, state.sample = state.sample, None  # back to the prompt, so the same example can be loaded again
     text = load_examples().get(label) if label else None
@@ -367,7 +374,15 @@ with left:
         st.error(state.upload_error)
     if state.notice:
         st.warning(state.notice)
-    st.segmented_control("View", [ANNOTATED, EDIT], key="mode", label_visibility="collapsed")
+    view_col, rerun_col = st.columns([3, 2], vertical_alignment="center")
+    view_col.segmented_control("View", [ANNOTATED, EDIT], key="mode", label_visibility="collapsed")
+    rerun_col.button(
+        "↻ Re-run",
+        on_click=rerun,
+        width="stretch",
+        help="Runs the analysis again from scratch: reloads the language models and the examples. "
+        "Your text and manual changes are kept. Use it if the page seems stuck or stale.",
+    )
 
     if state.mode == EDIT:
         st.text_area(
@@ -424,7 +439,7 @@ with right:
                 "excluded": item.negated,
                 "why": "; ".join(item.reasons),
                 "BCV why": "; ".join(item.bcv_reasons),
-                "alternatives": ", ".join(f"{a.code} ({a.score:.2f})" for a in m.alternatives),
+                "alternatives": "; ".join(f"{a.code} {vocab.get(a.code).label} ({a.score:.2f})" for a in m.alternatives),
             }
             for m in analysis.mentions
             for item in m.items
